@@ -36,11 +36,12 @@ const DEPT_EMOJI = {
   "Jewelry & Accessories": "💍", "Custom Framing": "🖼️", "Art & Prints": "🎨",
   "Framing Supplies": "🧰", "Bakery": "🍞", "Household": "🧼",
 };
-// Groceries differ by what they specialize in. The keys match the "cuisines"
+// Groceries and pet shops differ by what they specialize in. The keys match the "cuisines"
 // columns on stores, products and catalog_items.
 const CUISINES = {
   latin: "Mexican & Latin", indian: "Indian", european: "Polish & European", mideast: "Middle Eastern & Halal",
   japanese: "Japanese", korean: "Korean", chinese: "Chinese",
+  pets: "Dogs & cats", birds: "Birds",
 };
 
 // Small choices (town, distance, My List) are remembered in this browser only.
@@ -54,6 +55,8 @@ function remember(key, value) {
 const state = {
   stores: [],
   products: [],
+  stock: [], // recent confirmations of what stores have, newest first
+  hot: { picks: [], popular: [] },
   items: [], // brand-name products, grouped by product type (see PRODUCT PAGES)
   origin: recall("closebuy_town", ""), // town to measure from, or "" to use the visitor's location
   radius: Number(recall("closebuy_radius", 5)), // miles shown on product pages: 3, 5 or 10
@@ -280,10 +283,13 @@ async function loadAll(attempt) {
     el("storeCount").textContent = t("Loading stores…");
   }
   try {
-    const [stores, products, items] = await Promise.all([
+    const optional = (path, empty) => api(path).catch((e) => { if (e.locked) throw e; return empty; });
+    const [stores, products, items, stock, hot] = await Promise.all([
       api("/stores"),
       api("/products"),
-      api("/items").catch((e) => { if (e.locked) throw e; return []; }),
+      optional("/items", []),
+      optional("/stock", []),
+      optional("/hot", { picks: [], popular: [] }),
     ]);
     state.items = Array.isArray(items) ? items : [];
     if (document.body.classList.contains("locked")) {
@@ -292,11 +298,17 @@ async function loadAll(attempt) {
     }
     el("gate").hidden = true;
     state.stores = Array.isArray(stores) ? stores : [];
-    state.products = Array.isArray(products) ? products : [];
+    // Skip products that no listed store sells.
+    state.products = (Array.isArray(products) ? products : [])
+      .filter((p) => state.stores.some((s) => s.category === p.category && fits(p.cuisines, s)));
+    state.stock = Array.isArray(stock) ? stock : [];
+    state.hot = hot;
     renderPhotoCredits();
     renderCategoryRail();
     renderProductRails();
     renderStoreGrid(currentCategoryStores());
+    renderCartWidget();
+    askAboutVisit();
   } catch (err) {
     if (err.locked) return;
     console.error(err);
@@ -360,6 +372,7 @@ function renderProductRails() {
   // category shows everything in it.
   const filtered = state.activeCategory !== "all";
   document.querySelector(".hero").hidden = filtered;
+  renderHot(filtered);
   const pick = (list) => {
     const sorted = [...list].sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url)
       || (state.cuisine ? a.cuisines.length - b.cuisines.length : 0));
@@ -387,7 +400,7 @@ function renderProductRails() {
 }
 
 function cuisineChipsHtml() {
-  const have = Object.keys(CUISINES).filter((c) => state.stores.some((s) => s.cuisines?.includes(c)));
+  const have = Object.keys(CUISINES).filter((c) => state.stores.some((s) => s.category === "Grocery" && s.cuisines?.includes(c)));
   return `<div class="dept-rail cuisine-rail">${["", ...have].map((c) => `
     <button class="dept-chip ${c === state.cuisine ? "active" : ""}" data-cuisine="${c}">${escapeHtml(t(c ? CUISINES[c] : "All groceries"))}</button>`).join("")}</div>`;
 }
@@ -495,6 +508,7 @@ const TOWNS = {
 
 let searchDebounce;
 let typingSearch = false;
+let searchTrack;
 el("searchInput").addEventListener("input", (e) => {
   clearTimeout(searchDebounce);
   const q = e.target.value.trim();
@@ -519,6 +533,9 @@ function runSearch(query, replace) {
   const words = plain(query).split(" ").filter((w) => w && !["and", "the", "for", "of"].includes(w)).map((w) => (w.length > 3 ? w.replace(/s$/, "") : w));
   if (!words.length) return;
   const same = (name) => plain(name).replace(/s$/, "") === plain(query).replace(/s$/, "");
+  // Wait for typing to stop, so "lot", "loti", "lotion" count once.
+  clearTimeout(searchTrack);
+  searchTrack = setTimeout(() => track("search", { query }), 2500);
   const exact = state.products.find((p) => same(p.name) || same(p.name_es))?.name;
   if (exact) return openType(exact, replace);
   const hit = (text) => { const t = " " + plain(text); return words.every((w) => t.includes(" " + w)); };
@@ -533,20 +550,22 @@ function runSearch(query, replace) {
     items, only,
     types: types.filter((name) => !items.some((i) => i.type === name)),
     storeTypes: [...new Set([...types, ...items.map((i) => i.type)])],
-    ask: query,
+    ask: [{ name: query, type: null }],
     query,
   }), { replace });
 }
 
 function openType(type, replace) {
-  openPage(() => renderProductPage({ title: typeName(type), items: itemsOf(type), types: itemsOf(type).length ? [] : [type], storeTypes: [type], ask: typeName(type) }), { replace });
+  track("view", { type });
+  openPage(() => renderProductPage({ title: typeName(type), items: itemsOf(type), types: itemsOf(type).length ? [] : [type], storeTypes: [type], ask: [{ name: type, type }] }), { replace });
 }
 function openItem(id) {
   const item = state.items.find((i) => i.id === id);
   if (!item) return;
+  track("view", { type: item.type, item: item.name });
   openPage(() => renderProductPage({
     title: item.name, hero: item, gridTitle: t("More {t}", { t: typeName(item.type).toLowerCase() }), only: item.cuisines,
-    items: itemsOf(item.type).filter((i) => i.id !== id), types: [], storeTypes: [item.type], ask: item.name,
+    items: itemsOf(item.type).filter((i) => i.id !== id), types: [], storeTypes: [item.type], ask: [{ name: item.name, type: item.type }],
   }));
 }
 
@@ -627,128 +646,27 @@ function measureFrom() {
   return { lat, lng, label: "Rolling Meadows", fallback: state.userLoc ? "far" : "none" };
 }
 
-let nearbyArgs = null;
-function renderNearby(types, ask, only, showAll) {
-  nearbyArgs = [types, ask, only];
-  const from = measureFrom();
-  const all = state.stores
-    .filter((s) => fits(only, s) && types.some((type) => sellsType(s, type)) && s.lat != null && s.lng != null)
-    .map((s) => ({ s, mi: milesBetween(from.lat, from.lng, s.lat, s.lng) }))
-    .sort((a, b) => a.mi - b.mi);
-  // If the chosen distance finds nothing, step out to the next one and say so.
-  const within = (r) => all.filter((x) => x.mi <= r);
-  const miles = RADIUS_CHOICES.find((r) => r >= state.radius && within(r).length) || MAX_MILES;
-  const near = within(miles);
-  const more = within(MAX_MILES).length - near.length;
-  const shown = showAll ? near : near.slice(0, 8);
-  el("nearby").hidden = !types.length;
-  el("jumpStores").hidden = !near.length;
-  if (near.length) el("jumpStores").textContent = t("Closest store: {s}, {m}", { s: near[0].s.name, m: distanceLabel(near[0].s) });
-
-  el("nearbyTitle").textContent = t("Within {n} miles", { n: miles });
-  el("radiusPick").innerHTML = RADIUS_CHOICES.map((r) => `<button data-r="${r}" aria-pressed="${r === miles}">${r} mi</button>`).join("");
-  el("radiusPick").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
-    state.radius = Number(b.dataset.r);
-    remember("closebuy_radius", state.radius);
-    renderNearby(types, ask, only);
-  }));
-  syncTownSelects();
-  el("originNote").textContent = from.fallback === "far" ? t("You're more than 10 miles from every store, so this is measured from Rolling Meadows.")
-    : from.fallback === "none" ? t("Your location is off, so this is measured from Rolling Meadows.") : "";
-  el("nearbyCount").textContent = near.length
-    ? (near.length === 1 ? t("1 store likely to carry this.") : t("{n} stores likely to carry this, closest first.", { n: near.length })) + (miles > state.radius ? " " + t("None were within {n} miles.", { n: state.radius }) : "")
-    : t("No stores that usually carry this within 10 miles.");
-
-  el("routeList").innerHTML = !near.length ? "" : `
-    <li class="route-start"><span class="route-dot"></span>${from.you ? t("You are here") : escapeHtml(from.label)}</li>` +
-    shown.map(({ s }, n) => `
-    <li><button class="route-stop" data-id="${escapeHtml(s.id)}" data-n="${n}">
-      <span class="route-num">${n + 1}</span>
-      <span class="route-info"><b>${escapeHtml(s.name)}</b>
-        <span>${escapeHtml(s.city)} · ${escapeHtml(s.cuisines?.length ? storeTags(s).join(", ") : t(s.category))}</span>
-        ${s.category === "Beauty" ? `<span>${t("Salon: may only sell a few products")}</span>` : ""}${statusHtml(s)}</span>
-      <span class="route-miles">${distanceLabel(s)}${near.length < 2 ? "" : n === 0 ? `<small>${t("closest")}</small>` : n === near.length - 1 ? `<small>${t("farthest")}</small>` : ""}</span>
-    </button></li>`).join("");
-  el("routeMore").hidden = shown.length === near.length;
-  el("routeMore").textContent = t("Show all {n} stores", { n: near.length });
-  el("nearbyBeyond").textContent = more ? t("{n} more within 10 miles.", { n: more }) : "";
-  el("routeList").querySelectorAll(".route-stop").forEach((b) => {
-    b.addEventListener("click", () => openStoreDetail(b.dataset.id, ask));
-    b.addEventListener("mouseenter", () => highlightPin(b.dataset.n, true));
-    b.addEventListener("mouseleave", () => highlightPin(b.dataset.n, false));
-  });
-  drawMap(from, shown, ask, miles);
-}
-for (const id of ["originSelect", "townSelect"]) el(id).addEventListener("change", (e) => setOrigin(e.target.value));
-el("routeMore").addEventListener("click", () => renderNearby(...nearbyArgs, true));
-
-// The map is Leaflet with OpenStreetMap tiles, loaded only when needed. If it
-// can't load, the list still works.
-let leaflet = null;
-let map = null;
-let mapLayer = null;
-let pins = [];
-function loadLeaflet() {
-  return leaflet ||= new Promise((ok, fail) => {
-    const css = document.createElement("link");
-    css.rel = "stylesheet";
-    css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css";
-    const js = document.createElement("script");
-    js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
-    js.onload = ok;
-    js.onerror = () => { leaflet = null; fail(new Error("map failed to load")); };
-    document.head.append(css, js);
-  });
-}
-async function drawMap(from, list, ask, miles) {
-  try { await loadLeaflet(); } catch { el("nearbyMap").hidden = true; return; }
-  if (el("searchView").hidden) return;
-  el("nearbyMap").hidden = false;
-  if (!map) {
-    map = L.map("nearbyMap", { scrollWheelZoom: false });
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 18, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
-    mapLayer = L.layerGroup().addTo(map);
-  }
-  mapLayer.clearLayers();
-  // Position the map before adding anything: Leaflet draws nothing until it has a view.
-  map.invalidateSize();
-  map.fitBounds(L.latLng(from.lat, from.lng).toBounds(miles * 2 * 1609.34));
-  L.circle([from.lat, from.lng], {
-    radius: miles * 1609.34, color: "#4a1d4f", weight: 2, dashArray: "2 8", lineCap: "round", fillColor: "#ffaa4c", fillOpacity: 0.08, interactive: false,
-  }).addTo(mapLayer);
-  L.marker([from.lat, from.lng], { icon: L.divIcon({ className: "pin-start", iconSize: [18, 18] }), title: from.you ? "You" : from.label, zIndexOffset: 500 }).addTo(mapLayer);
-  pins = list.map(({ s }, n) => L.marker([s.lat, s.lng], {
-    icon: L.divIcon({ className: "pin-store", html: String(n + 1), iconSize: [26, 26] }), title: `${n + 1}. ${s.name}`, zIndexOffset: 400 - n,
-  }).on("click", () => openStoreDetail(s.id, ask)).addTo(mapLayer));
-}
-function highlightPin(n, on) {
-  const pin = pins[n];
-  if (!pin?.getElement()) return;
-  pin.getElement().classList.toggle("hot", on);
-  pin.setZIndexOffset(on ? 1000 : 400 - n);
-}
-
 el("backFromSearch").addEventListener("click", goBack);
 el("jumpStores").addEventListener("click", () => el("nearby").scrollIntoView({ behavior: "smooth" }));
 
 // ---------- STORE DETAIL ----------
 
-function openStoreDetail(storeId, prefillProduct) {
-  openPage(() => renderStoreDetail(storeId, prefillProduct));
+// wanted: what the shopper is after, as [{ name, type }].
+function openStoreDetail(storeId, wanted = []) {
+  openPage(() => renderStoreDetail(storeId, wanted));
 }
-function renderStoreDetail(storeId, prefillProduct) {
+function renderStoreDetail(storeId, wanted) {
   const store = state.stores.find((s) => String(s.id) === String(storeId));
   if (!store) return;
   state.currentStore = store;
+  state.wanted = wanted;
 
   el("detailIcon").textContent = CATEGORY_ICONS[store.category] || "🏷️";
   el("detailName").textContent = store.name;
   renderStoreMeta(store);
   el("detailAddress").textContent = store.address || store.city;
   el("detailDirections").href = "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(`${store.name}, ${store.address || store.city + ", IL"}`);
-  el("detailProductInput").value = prefillProduct || "";
+  el("detailProductInput").value = wanted.map((w) => typeName(w.name)).join(", ");
   el("requestStatus").textContent = "";
   el("sendRequestBtn").disabled = false;
   el("sendRequestBtn").textContent = t("Ask this store");
@@ -776,12 +694,14 @@ function departmentsFor(store) {
     .sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url) || (a.cuisines?.length || 9) - (b.cuisines?.length || 9));
   const special = list.filter((p) => p.cuisines?.length && p.cuisines.length <= 2);
   const shelves = new Map();
+  const confirmed = list.filter((p) => stockOf(store, p)?.in_stock);
+  if (confirmed.length) shelves.set(t("Confirmed in stock"), confirmed);
   if (special.length) shelves.set(t("{c} favorites", { c: storeTags(store).join(", ") }), special);
   const order = Object.keys(DEPT_EMOJI);
   for (const p of list.filter((p) => !special.includes(p)).sort((a, b) => order.indexOf(a.department) - order.indexOf(b.department))) {
     shelves.set(p.department, [...(shelves.get(p.department) || []), p]);
   }
-  return [...shelves].map(([name, items]) => ({ name, emoji: items === special ? "⭐" : DEPT_EMOJI[name], items: items.map((p) => p.name) }));
+  return [...shelves].map(([name, items]) => ({ name, emoji: items === special ? "⭐" : items === confirmed ? "✅" : DEPT_EMOJI[name], items: items.map((p) => p.name) }));
 }
 
 // Renders the illustrative department rail + item rows for a store's
@@ -835,6 +755,7 @@ function itemCardHtml(name, emoji, category) {
 }
 
 el("backFromDetail").addEventListener("click", goBack);
+el("detailDirections").addEventListener("click", () => rememberVisit(state.currentStore, state.wanted));
 
 function sessionId() {
   let id = localStorage.getItem("closebuy_session");
@@ -864,12 +785,15 @@ el("sendRequestBtn").addEventListener("click", async () => {
       body: JSON.stringify({
         requestId,
         productName: product,
+        // Only name the product types if the shopper didn't retype the question.
+        types: product === state.wanted.map((w) => typeName(w.name)).join(", ") ? state.wanted.map((w) => w.type).filter(Boolean) : [],
         storeId: store.id,
         storeName: store.name,
         storePhone: store.phone || null,
         customerSession: sessionId(),
       }),
     });
+    for (const w of state.wanted.length ? state.wanted : [{}]) track("ask", { type: w.type, item: w.name, storeId: store.id });
     // Only claim a text went out if the backend says one did.
     el("requestStatus").textContent = result.texted
       ? t("Sent! We texted {s} to check.", { s: store.name })
@@ -896,6 +820,7 @@ function toggleList(name, category, type) {
   state.cart.push({ name, category, type: type || name });
   renderCartWidget();
   toast(t("Added {x} to your list", { x: typeName(name) }));
+  track("add", { type: type || name, item: name });
   el("cartToggle").animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
 }
 
@@ -926,6 +851,7 @@ function renderCartWidget() {
   syncListButtons();
   el("cartWidget").hidden = state.cart.length === 0;
   el("cartBadge").textContent = state.cart.length;
+  el("cartPlan").textContent = planSummary();
 
   el("cartItems").innerHTML = state.cart.length
     ? state.cart.map((i) => `
@@ -949,122 +875,14 @@ el("cartToggle").addEventListener("click", () => {
 });
 el("cartClose").addEventListener("click", () => { el("cartPanel").hidden = true; });
 
-// Can this kind of store carry this list item?
-const storeSells = (store, item) => sellsType(store, item.type) && fits(state.items.find((i) => i.name === item.name)?.cuisines, store);
-
-// Stores within 10 miles that may carry something on the list: most items
-// first, then closest. A guess from the type of store, never confirmed stock.
-function matchStoresForList() {
-  return state.stores
-    .map((store) => ({ store, items: state.cart.filter((i) => storeSells(store, i)), miles: milesTo(store) }))
-    .filter((x) => x.items.length && x.miles <= MAX_MILES)
-    .sort((a, b) => b.items.length - a.items.length || a.miles - b.miles);
-}
-
-// Fewest stops that may cover the whole list: take the store with the most
-// items still needed (closest wins a tie), then repeat for what's left.
-function planStops(matches) {
-  let left = [...state.cart];
-  const stops = [];
-  while (left.length) {
-    const best = matches
-      .map((m) => ({ ...m, items: m.items.filter((i) => left.includes(i)) }))
-      .sort((a, b) => b.items.length - a.items.length || a.miles - b.miles)[0];
-    if (!best?.items.length) break;
-    stops.push(best);
-    left = left.filter((i) => !best.items.includes(i));
-  }
-  return { stops, left };
-}
-
-const names = (items) => items.map((i) => escapeHtml(typeName(i.name))).join(", ");
-function renderListResults() {
-  const matches = matchStoresForList();
-  const from = measureFrom();
-  el("listFrom").textContent = t(state.cart.length === 1 ? "1 item, measured from {p}" : "{n} items, measured from {p}", { n: state.cart.length, p: from.you ? t("your location") : from.label });
-  if (!matches.length) {
-    el("listPlan").innerHTML = "";
-    el("listResults").innerHTML = `<p class="empty-state">${t(state.cart.length ? "No stores within 10 miles usually carry these." : "Your list is empty.")}</p>`;
-    return;
-  }
-  const { stops, left } = planStops(matches);
-  el("listPlan").innerHTML = `
-    <div class="plan">
-      <h2>${t((stops.length === 1 ? "One stop" : "{n} stops") + " could cover " + (left.length ? "most of it" : "it"), { n: stops.length })}</h2>
-      <ol class="route">
-        ${stops.map(({ store, items, miles }, n) => `
-        <li><button class="route-stop" data-id="${escapeHtml(store.id)}">
-          <span class="route-num">${n + 1}</span>
-          <span class="route-info"><b>${escapeHtml(store.name)}</b><span>${names(items)}</span>${statusHtml(store)}</span>
-          <span class="route-miles">${miles.toFixed(1)} mi</span>
-        </button></li>`).join("")}
-      </ol>
-      <p class="origin-note">${left.length ? t("No store found within 10 miles for: {x}.", { x: names(left) }) + " " : ""}${t("Matched by type of store. Ask before you go.")}</p>
-    </div>
-    <h2 class="grid-title">${t("All matching stores")}</h2>`;
-  el("listResults").innerHTML = matches.slice(0, 15).map(({ store, items }) => {
-    const missing = state.cart.filter((i) => !items.includes(i));
-    return `
-      <div class="list-match-card ${missing.length ? "" : "full-match"}">
-        <div class="store-main">
-          <div class="store-name">${escapeHtml(store.name)}</div>
-          <div class="store-meta">${escapeHtml(t(store.category))} · ${escapeHtml(store.city)} · ${distanceLabel(store)}</div>
-          <p class="list-has"><b>${t("{a} of {b}:", { a: items.length, b: state.cart.length })}</b> ${names(items)}</p>
-          ${statusHtml(store)}
-        </div>
-        <button class="btn-primary list-ask-btn" data-id="${escapeHtml(store.id)}">${t("Ask this store")}</button>
-      </div>
-    `;
-  }).join("");
-  el("listPlan").querySelectorAll(".route-stop").forEach((b, n) => {
-    b.addEventListener("click", () => openStoreDetail(b.dataset.id, stops[n].items.map((i) => typeName(i.name)).join(", ")));
-  });
-
-  el("listResults").querySelectorAll(".list-ask-btn").forEach((btn) => {
-    btn.addEventListener("click", () => askStoreAboutList(btn.dataset.id));
-  });
-}
-
 el("findStoresBtn").addEventListener("click", () => {
   el("cartPanel").hidden = true;
   openPage(() => { renderListResults(); showView("listView"); window.scrollTo({ top: 0 }); });
 });
 el("backFromList").addEventListener("click", goBack);
 
-// Sends ONE combined request to a store for every list item that falls in
-// that store's category — never items outside it (asking a grocery store
-// about dog food isn't useful). Reuses the same /request endpoint as the
-// single-item "Ask this store" flow, just with a joined product list.
-async function askStoreAboutList(storeId) {
-  const store = state.stores.find((s) => String(s.id) === String(storeId));
-  if (!store) return;
-  const items = state.cart.filter((i) => storeSells(store, i)).map((i) => i.name);
-  if (!items.length) return;
-  const combined = items.join(", ");
-
-  const btn = document.querySelector(`.list-ask-btn[data-id="${CSS.escape(String(storeId))}"]`);
-  if (btn) { btn.disabled = true; btn.textContent = t("Sending…"); }
-
-  try {
-    const requestId = "req-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    const result = await api("/request", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requestId,
-        productName: combined,
-        storeId: store.id,
-        storeName: store.name,
-        storePhone: store.phone || null,
-        customerSession: sessionId(),
-      }),
-    });
-    if (btn) btn.textContent = t(result.texted ? "Sent ✓" : "Saved (not texted)");
-  } catch (err) {
-    if (btn) { btn.disabled = false; btn.textContent = t("Ask this store"); }
-    toast(t("Couldn't send that: {e}", { e: err.message }));
-  }
-}
+for (const id of ["originSelect", "townSelect"]) el(id).addEventListener("change", (e) => setOrigin(e.target.value));
+el("routeMore").addEventListener("click", () => renderNearby(...nearbyArgs, true));
 
 // ---------- VIEW SWITCHING ----------
 
@@ -1089,6 +907,7 @@ if (window.innerWidth < 700) el("searchInput").dataset.en = "Search products";
 
 function applyLang() {
   translatePage();
+  syncCountToggle();
   el("langBtn").textContent = lang === "es" ? "English" : "Español";
   syncTownSelects();
   renderCartWidget();

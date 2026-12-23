@@ -61,6 +61,7 @@
         <div class="hero-art"><svg viewBox="10 0 350 215" aria-hidden="true"><path d="M30 186C78 186 84 122 132 120C176 118 192 136 238 126" fill="none" stroke="#fff1e0" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.5 13"/><path transform="translate(30 186) scale(1.3)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#fff1e0"/><path transform="translate(132 120) scale(1.7)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><path transform="translate(334 28)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><g transform="translate(222 26) scale(1.18) rotate(-7 50 60)"><g transform="translate(5 6)"><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#24092a" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#24092a" stroke="#24092a" stroke-width="10" stroke-linejoin="round"/></g><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#ffaa4c" stroke-width="7" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#ffaa4c"/><circle cx="40" cy="52" r="4.5" fill="#4a1d4f"/><circle cx="60" cy="52" r="4.5" fill="#4a1d4f"/><path d="M37 64Q50 77 63 64" fill="none" stroke="#4a1d4f" stroke-width="6" stroke-linecap="round"/></g></svg></div>
       </div>
 
+      <div id="hotRails"></div>
       <div id="productRails"></div>
 
       <div class="section-head">
@@ -88,13 +89,15 @@
         <aside id="nearby" class="nearby">
           <h2 id="nearbyTitle"></h2>
           <p id="nearbyCount"></p>
+          <ol id="routeList" class="route"></ol>
+          <button id="askNearest" class="btn-primary" hidden></button>
+          <p id="askStatus" class="request-status" role="status"></p>
+          <button id="routeMore" class="route-more" hidden></button>
+          <div id="nearbyMap" class="nearby-map"></div>
           <div class="radius" id="radiusPick" role="group" aria-label="Distance"></div>
           <label for="originSelect" data-t>Measure from</label>
           <select id="originSelect"></select>
           <p id="originNote" class="origin-note"></p>
-          <div id="nearbyMap" class="nearby-map"></div>
-          <ol id="routeList" class="route"></ol>
-          <button id="routeMore" class="route-more" hidden></button>
           <p id="nearbyBeyond" class="origin-note"></p>
           <p class="origin-note" data-t>Matched by type of store. Stock isn't confirmed.</p>
         </aside>
@@ -139,7 +142,10 @@
     <section id="listView" hidden>
       <button class="back-link" id="backFromList" data-t>&larr; Back</button>
       <div class="page-head"><h1 data-t>Stores for your list</h1><p id="listFrom"></p></div>
-      <div id="listPlan"></div>
+      <div class="list-top">
+        <div id="listPlan"></div>
+        <div id="listMap" class="nearby-map list-map" hidden></div>
+      </div>
       <div id="listResults" class="list-results"></div>
     </section>
 
@@ -158,7 +164,8 @@
       </div>
       <div id="cartItems" class="cart-items"></div>
       <div class="cart-footer">
-        <button class="btn-primary" id="findStoresBtn" data-t>Find matching stores</button>
+        <p id="cartPlan" class="cart-plan"></p>
+        <button class="btn-primary" id="findStoresBtn" data-t>See the route</button>
       </div>
     </div>
   </div>
@@ -181,15 +188,25 @@
     </div>
   </div>
 
+  <div id="visitCard" class="visit-card" role="dialog" aria-labelledby="visitText" hidden>
+    <p id="visitText"></p>
+    <div>
+      <button data-visit="found" data-t>Yes, they had it</button>
+      <button data-visit="notfound" data-t>They didn't have it</button>
+      <button data-visit="notgone" data-t>Didn't go</button>
+    </div>
+  </div>
   <div id="toast" class="toast" role="status"></div>
 
   <footer class="footer">
     <span data-t>CloseBuy · Phase 1 validation build · store availability is confirmed manually, not real-time inventory</span>
+    <p class="count-note"><span data-t>To learn what's popular, we count searches and taps with a random ID. No name, no GPS location, and nothing linked to medicine.</span> <button id="countToggle"></button></p>
   </footer>
 
   <script src="config.js"></script>
   <script src="i18n.js"></script>
   <script src="hours.js"></script>
+  <script src="nearby.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
