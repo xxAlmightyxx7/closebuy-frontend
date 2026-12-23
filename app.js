@@ -40,7 +40,7 @@ const DEPT_EMOJI = {
   "Bath & Body": "🧴", "Apparel": "👕", "Accessories": "👜", "Footwear": "👟",
   "Secondhand Clothing": "👕", "Housewares": "🍽️", "Furniture": "🛋️",
   "Jewelry & Accessories": "💍", "Custom Framing": "🖼️", "Art & Prints": "🎨",
-  "Framing Supplies": "🧰",
+  "Framing Supplies": "🧰", "Bakery": "🍞",
 };
 const DEPARTMENTS = {
   "Grocery": [
@@ -145,25 +145,43 @@ const state = {
 
 const el = (id) => document.getElementById(id);
 
-// Generic, keyword-matched illustrative photo for a product/item name — NOT
-// a photo of any specific store's actual stock (CloseBuy has no per-store
-// inventory feed). `lock` pins a stable image per name so it doesn't change
-// on every reload. If the photo fails to load, the emoji underneath shows
-// through instead (see .img-wrap in style.css) — no broken-image icon.
-function itemImageUrl(name) {
-  const words = String(name).toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean);
-  const keywords = (words.slice(0, 3).join("|")) || "grocery";
-  let hash = 0;
-  for (const c of String(name)) hash = (hash * 31 + c.charCodeAt(0)) >>> 0;
-  return `https://loremflickr.com/240/240/${encodeURIComponent(keywords)}/all?lock=${hash % 10000}`;
+// Photos live in the products table (image_url, image_credit, image_source),
+// so new products and photos show up without touching this file. Items with
+// no photo keep their emoji. Packaging shots are shown whole, not cropped.
+function photoFor(name, category) {
+  const key = String(name).toLowerCase();
+  const matches = state.products.filter((p) => p.image_url && p.name.toLowerCase() === key);
+  return matches.find((p) => p.category === category) || matches[0] || null;
 }
-function imgWrapHtml(name, emoji) {
+function imgWrapHtml(name, emoji, category) {
+  const p = photoFor(name, category);
+  const url = p && /^https:\/\//.test(p.image_url) ? p.image_url : "";
+  const fit = /openfoodfacts\.org/.test(url) ? "object-fit:contain;background:#fff;" : "";
   return `
     <div class="img-wrap">
       <span class="item-emoji">${emoji}</span>
-      <img src="${itemImageUrl(name)}" alt="" loading="lazy" onerror="this.style.display='none'" />
+      ${url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" style="${fit}" onerror="this.style.display='none'" />` : ""}
     </div>
   `;
+}
+
+// Most of these photos are free to use on condition that we credit the
+// photographer, so the footer lists every one.
+function renderPhotoCredits() {
+  const seen = new Set();
+  const rows = state.products.filter((p) => p.image_url && p.image_credit && !seen.has(p.image_url) && seen.add(p.image_url));
+  document.getElementById("photoCredits")?.remove();
+  if (!rows.length) return;
+  const box = document.createElement("details");
+  box.id = "photoCredits";
+  box.style.cssText = "margin-top:10px;text-align:left;";
+  box.innerHTML = `
+    <summary style="cursor:pointer;text-align:center;">Photo credits</summary>
+    <p>Photos show the type of product, not a store's actual stock. Some are cropped. Brand names belong to their owners, who are not affiliated with CloseBuy.</p>
+    <ul style="columns:260px;padding-left:18px;">
+      ${rows.map((p) => `<li>${/^https:\/\//.test(p.image_source || "") ? `<a href="${escapeHtml(p.image_source)}" target="_blank" rel="noopener">${escapeHtml(p.name)}</a>` : escapeHtml(p.name)}: ${escapeHtml(p.image_credit)}</li>`).join("")}
+    </ul>`;
+  document.querySelector(".footer").appendChild(box);
 }
 
 function escapeHtml(s) {
@@ -284,6 +302,7 @@ async function loadAll(attempt) {
     ]);
     state.stores = Array.isArray(stores) ? stores : [];
     state.products = Array.isArray(products) ? products : [];
+    renderPhotoCredits();
     renderCategoryRail();
     renderProductRails();
     renderStoreGrid(currentCategoryStores());
@@ -337,12 +356,19 @@ function renderProductRails() {
     if (state.activeCategory !== "all" && p.category !== state.activeCategory) continue;
     (byCategory[p.category] ||= []).push(p);
   }
+  // The home page shows a taste of each category, photos first. Picking a
+  // category shows everything in it.
+  const filtered = state.activeCategory !== "all";
+  const pick = (list) => {
+    const sorted = [...list].sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url));
+    return filtered ? sorted : sorted.slice(0, 18);
+  };
   const order = Object.keys(CATEGORY_ICONS).filter((c) => byCategory[c]);
   el("productRails").innerHTML = order.map((cat) => `
     <div class="rail-block">
       <div class="rail-title">${CATEGORY_ICONS[cat] || "🏷️"} ${escapeHtml(cat)}</div>
-      <div class="product-row">
-        ${byCategory[cat].slice(0, 14).map(productCardHtml).join("")}
+      <div class="product-row"${filtered ? ' style="flex-wrap:wrap"' : ""}>
+        ${pick(byCategory[cat]).map(productCardHtml).join("")}
       </div>
     </div>
   `).join("");
@@ -353,7 +379,7 @@ function renderProductRails() {
 function productCardHtml(p) {
   return `
     <div class="product-card" data-name="${escapeHtml(p.name)}" data-category="${escapeHtml(p.category)}">
-      ${imgWrapHtml(p.name, CATEGORY_ICONS[p.category] || "🏷️")}
+      ${imgWrapHtml(p.name, CATEGORY_ICONS[p.category] || "🏷️", p.category)}
       <div class="product-name">${escapeHtml(p.name)}</div>
       <div class="product-cat">${escapeHtml(p.category)}</div>
       <button class="item-ask-btn" type="button" tabindex="-1" aria-label="Add ${escapeHtml(p.name)} to my list">+</button>
@@ -485,11 +511,29 @@ function openStoreDetail(storeId, prefillProduct) {
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
+// Shelves come from the products table (its "department" column). Any shelf
+// that exists only in the DEPARTMENTS list above is kept as well.
+function departmentsFor(category) {
+  const builtIn = DEPARTMENTS[category] || [];
+  const shelves = new Map(builtIn.map((d) => [d.name, null]));
+  for (const p of state.products) {
+    if (p.category !== category || !p.department) continue;
+    shelves.set(p.department, [...(shelves.get(p.department) || []), p]);
+  }
+  const depts = [...shelves].map(([name, list]) => ({
+    name,
+    items: list
+      ? list.sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url)).map((p) => p.name)
+      : builtIn.find((d) => d.name === name).items,
+  }));
+  return depts.length ? depts : DEFAULT_DEPARTMENTS;
+}
+
 // Renders the illustrative department rail + item rows for a store's
 // category. See the DEPARTMENTS comment above — this is generic browsing
 // content, not the store's actual stock.
 function renderStoreCatalog(store) {
-  const depts = DEPARTMENTS[store.category] || DEFAULT_DEPARTMENTS;
+  const depts = departmentsFor(store.category);
   const fallbackEmoji = CATEGORY_ICONS[store.category] || "🏷️";
 
   el("deptRail").innerHTML = depts.map((d, i) => `
@@ -527,7 +571,7 @@ function renderStoreCatalog(store) {
 function itemCardHtml(name, emoji, category) {
   return `
     <div class="item-card" data-name="${escapeHtml(name)}" data-category="${escapeHtml(category)}">
-      ${imgWrapHtml(name, emoji)}
+      ${imgWrapHtml(name, emoji, category)}
       <div class="item-name">${escapeHtml(name)}</div>
       <button class="item-ask-btn" type="button" tabindex="-1" aria-label="Add ${escapeHtml(name)} to my list">+</button>
     </div>
@@ -579,10 +623,11 @@ el("sendRequestBtn").addEventListener("click", async () => {
         customerSession: sessionId(),
       }),
     });
-    el("requestStatus").textContent = store.phone
-      ? `Sent — ${store.name} will text back shortly.`
-      : `Logged. We don't have a phone number on file for ${store.name} yet, so this won't send an SMS, but it's recorded for outreach follow-up.`;
-    el("sendRequestBtn").textContent = "Request sent";
+    // Only claim a text went out if the backend says one did.
+    el("requestStatus").textContent = result.texted
+      ? `Sent! We texted ${store.name} to check.`
+      : `Saved. We can't text ${store.name} automatically yet${store.phone ? `, so call ${store.phone} to check before you go` : ""}.`;
+    el("sendRequestBtn").textContent = result.texted ? "Request sent" : "Request saved";
   } catch (err) {
     el("requestStatus").textContent = `Couldn't send that: ${err.message}`;
     el("sendRequestBtn").disabled = false;
@@ -725,7 +770,7 @@ async function askStoreAboutList(storeId) {
 
   try {
     const requestId = "req-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-    await api("/request", {
+    const result = await api("/request", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -737,7 +782,7 @@ async function askStoreAboutList(storeId) {
         customerSession: sessionId(),
       }),
     });
-    if (btn) btn.textContent = store.phone ? "Sent ✓" : "Logged (no phone on file)";
+    if (btn) btn.textContent = result.texted ? "Sent ✓" : "Saved (not texted)";
   } catch (err) {
     if (btn) { btn.disabled = false; btn.textContent = "Ask this store"; }
     alert(`Couldn't send that: ${err.message}`);
