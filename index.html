@@ -19,11 +19,11 @@
   <div id="gate" class="gate">
     <form id="gateForm" class="gate-box">
       <div class="gate-art"><svg viewBox="10 0 350 215" aria-hidden="true"><path d="M30 186C78 186 84 122 132 120C176 118 192 136 238 126" fill="none" stroke="#fff1e0" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.5 13"/><path transform="translate(30 186) scale(1.3)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#fff1e0"/><path transform="translate(132 120) scale(1.7)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><path transform="translate(334 28)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><g transform="translate(222 26) scale(1.18) rotate(-7 50 60)"><g transform="translate(5 6)"><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#24092a" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#24092a" stroke="#24092a" stroke-width="10" stroke-linejoin="round"/></g><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#ffaa4c" stroke-width="7" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#ffaa4c"/><circle cx="40" cy="52" r="4.5" fill="#4a1d4f"/><circle cx="60" cy="52" r="4.5" fill="#4a1d4f"/><path d="M37 64Q50 77 63 64" fill="none" stroke="#4a1d4f" stroke-width="6" stroke-linecap="round"/></g></svg></div>
-      <h1>closebuy is in private testing</h1>
-      <label for="gateInput">Access code</label>
+      <h1 data-t>closebuy is in private testing</h1>
+      <label for="gateInput" data-t>Access code</label>
       <input id="gateInput" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" />
-      <label class="gate-show"><input type="checkbox" id="gateShow" /> Show code</label>
-      <button class="btn-primary" type="submit">Open the site</button>
+      <label class="gate-show"><input type="checkbox" id="gateShow" /> <span data-t>Show code</span></label>
+      <button class="btn-primary" type="submit" data-t>Open the site</button>
       <p id="gateMessage" role="status"></p>
     </form>
   </div>
@@ -34,13 +34,14 @@
 
       <div class="search-wrap">
         <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
-        <input id="searchInput" type="text" placeholder="Search for a product (e.g. rice, cough syrup, wig)" autocomplete="off" />
+        <input id="searchInput" type="text" data-tp placeholder="Search for a product (e.g. rice, cough syrup, wig)" autocomplete="off" />
       </div>
 
       <label class="loc-pill" title="Distances are measured from here">
         <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.6 7-11.5A7 7 0 0 0 5 9.5C5 14.4 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.3"/></svg>
         <select id="townSelect" aria-label="Measure distances from"></select>
       </label>
+      <button class="lang-btn" id="langBtn"></button>
     </div>
 
     <nav class="cat-rail" id="catRail" aria-label="Categories"></nav>
@@ -52,9 +53,9 @@
     <section id="browseView">
       <div class="hero">
         <div class="hero-text">
-          <div class="sticker">check local first</div>
-          <h1>Find what you need at a store <em>near you</em>.</h1>
-          <p class="sub">See which independent stores near the Algonquin Rd corridor are likely to carry it, then ask before you go. Free, with no delivery and no fees.</p>
+          <div class="sticker" data-t>check local first</div>
+          <h1 data-t>Find what you need at a store <em>near you</em>.</h1>
+          <p class="sub" data-t>See which independent stores near the Algonquin Rd corridor are likely to carry it, then ask before you go. Free, with no delivery and no fees.</p>
           <button class="hero-link" id="heroStores">See all stores</button>
         </div>
         <div class="hero-art"><svg viewBox="10 0 350 215" aria-hidden="true"><path d="M30 186C78 186 84 122 132 120C176 118 192 136 238 126" fill="none" stroke="#fff1e0" stroke-opacity="0.8" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.5 13"/><path transform="translate(30 186) scale(1.3)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#fff1e0"/><path transform="translate(132 120) scale(1.7)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><path transform="translate(334 28)" d="M0-10C1-2 2-1 10 0C2 1 1 2 0 10C-1 2-2 1-10 0C-2-1-1-2 0-10Z" fill="#ffaa4c"/><g transform="translate(222 26) scale(1.18) rotate(-7 50 60)"><g transform="translate(5 6)"><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#24092a" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#24092a" stroke="#24092a" stroke-width="10" stroke-linejoin="round"/></g><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><path d="M36 34V28a14 14 0 0 1 28 0v6" fill="none" stroke="#ffaa4c" stroke-width="7" stroke-linecap="round"/><path d="M18 34H82L77 85Q76 92 69 92H31Q24 92 23 85Z" fill="#ffaa4c"/><circle cx="40" cy="52" r="4.5" fill="#4a1d4f"/><circle cx="60" cy="52" r="4.5" fill="#4a1d4f"/><path d="M37 64Q50 77 63 64" fill="none" stroke="#4a1d4f" stroke-width="6" stroke-linecap="round"/></g></svg></div>
@@ -63,7 +64,7 @@
       <div id="productRails"></div>
 
       <div class="section-head">
-        <h2 id="storesHeading">All stores</h2>
+        <h2 id="storesHeading"></h2>
         <p id="storeCount"></p>
       </div>
       <div class="store-grid" id="storeGrid"></div>
@@ -72,8 +73,9 @@
 
     <!-- PRODUCT PAGE: brands on the left, nearest stores on the right -->
     <section id="searchView" hidden>
-      <button class="back-link" id="backFromSearch">&larr; Back</button>
+      <button class="back-link" id="backFromSearch" data-t>&larr; Back</button>
       <div class="page-head" id="pageHead"><h1 id="pageTitle"></h1><p id="pageCount"></p></div>
+      <p class="med-note" id="medNote" hidden data-t>Read the label before use. Many cold and pain medicines contain acetaminophen, so check before combining them. A pharmacist can help.</p>
       <button class="jump-stores" id="jumpStores" hidden></button>
       <div class="product-layout">
         <div>
@@ -87,21 +89,21 @@
           <h2 id="nearbyTitle"></h2>
           <p id="nearbyCount"></p>
           <div class="radius" id="radiusPick" role="group" aria-label="Distance"></div>
-          <label for="originSelect">Measure from</label>
+          <label for="originSelect" data-t>Measure from</label>
           <select id="originSelect"></select>
           <p id="originNote" class="origin-note"></p>
           <div id="nearbyMap" class="nearby-map"></div>
           <ol id="routeList" class="route"></ol>
           <button id="routeMore" class="route-more" hidden></button>
           <p id="nearbyBeyond" class="origin-note"></p>
-          <p class="origin-note">Matched by type of store. Stock isn't confirmed.</p>
+          <p class="origin-note" data-t>Matched by type of store. Stock isn't confirmed.</p>
         </aside>
       </div>
     </section>
 
     <!-- STORE DETAIL / REQUEST VIEW -->
     <section id="detailView" hidden>
-      <button class="back-link" id="backFromDetail">&larr; Back</button>
+      <button class="back-link" id="backFromDetail" data-t>&larr; Back</button>
 
       <div class="store-hero">
         <div class="store-hero-icon" id="detailIcon">🛒</div>
@@ -114,18 +116,20 @@
 
       <div class="store-layout">
         <aside class="detail-card">
-          <h3>Ask before you go</h3>
+          <h3 data-t>Ask before you go</h3>
           <div class="request-box">
-            <label for="detailProductInput">What are you looking for?</label>
-            <input id="detailProductInput" type="text" placeholder="e.g. toothpaste" />
+            <label for="detailProductInput" data-t>What are you looking for?</label>
+            <input id="detailProductInput" type="text" data-tp placeholder="e.g. toothpaste" />
             <button class="btn-primary" id="sendRequestBtn">Ask this store</button>
             <p id="requestStatus" class="request-status" role="status"></p>
           </div>
-          <p class="detail-address"><span id="detailAddress"></span> <a id="detailDirections" target="_blank" rel="noopener">Directions</a></p>
+          <p class="detail-address"><span id="detailAddress"></span> <a id="detailDirections" target="_blank" rel="noopener" data-t>Directions</a></p>
+          <h3 class="hours-head" data-t>Hours</h3>
+          <div id="detailHours"></div>
         </aside>
         <div>
           <nav class="dept-rail" id="deptRail" aria-label="Departments"></nav>
-          <p class="shelf-note">Common for this type of store. Stock isn't confirmed.</p>
+          <p class="shelf-note" data-t>Common for this type of store. Stock isn't confirmed.</p>
           <div id="deptRails"></div>
         </div>
       </div>
@@ -133,8 +137,8 @@
 
     <!-- LIST MATCH VIEW -->
     <section id="listView" hidden>
-      <button class="back-link" id="backFromList">&larr; Back</button>
-      <div class="page-head"><h1>Stores for your list</h1><p id="listFrom"></p></div>
+      <button class="back-link" id="backFromList" data-t>&larr; Back</button>
+      <div class="page-head"><h1 data-t>Stores for your list</h1><p id="listFrom"></p></div>
       <div id="listPlan"></div>
       <div id="listResults" class="list-results"></div>
     </section>
@@ -149,12 +153,12 @@
     </button>
     <div id="cartPanel" class="cart-panel" hidden>
       <div class="cart-header">
-        <span>My List</span>
+        <span data-t>My List</span>
         <button id="cartClose" aria-label="Close">&times;</button>
       </div>
       <div id="cartItems" class="cart-items"></div>
       <div class="cart-footer">
-        <button class="btn-primary" id="findStoresBtn">Find matching stores</button>
+        <button class="btn-primary" id="findStoresBtn" data-t>Find matching stores</button>
       </div>
     </div>
   </div>
@@ -166,13 +170,13 @@
     </button>
     <div id="chatPanel" class="chat-panel" hidden>
       <div class="chat-header">
-        <span>CloseBuy Assistant</span>
+        <span data-t>CloseBuy Assistant</span>
         <button id="chatClose" aria-label="Close">&times;</button>
       </div>
       <div id="chatMessages" class="chat-messages"></div>
       <form id="chatForm" class="chat-form">
-        <input id="chatInput" type="text" placeholder="Ask about a product or store..." autocomplete="off" />
-        <button type="submit">Send</button>
+        <input id="chatInput" type="text" data-tp placeholder="Ask about a product or store..." autocomplete="off" />
+        <button type="submit" data-t>Send</button>
       </form>
     </div>
   </div>
@@ -180,10 +184,12 @@
   <div id="toast" class="toast" role="status"></div>
 
   <footer class="footer">
-    CloseBuy · Phase 1 validation build · store availability is confirmed manually, not real-time inventory
+    <span data-t>CloseBuy · Phase 1 validation build · store availability is confirmed manually, not real-time inventory</span>
   </footer>
 
   <script src="config.js"></script>
+  <script src="i18n.js"></script>
+  <script src="hours.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
