@@ -68,17 +68,32 @@
       <div class="store-grid" id="storeGrid"></div>
     </section>
 
-    <!-- SEARCH RESULTS VIEW -->
+    <!-- PRODUCT PAGE: brands on the left, nearest stores on the right -->
     <section id="searchView" hidden>
-      <div class="section-head">
-        <button class="back-link" id="backFromSearch">&larr; Back</button>
-        <h2>Results for "<span id="searchQueryLabel"></span>"</h2>
+      <button class="back-link" id="backFromSearch">&larr; Back</button>
+      <div class="page-head" id="pageHead"><h1 id="pageTitle"></h1><p id="pageCount"></p></div>
+      <button class="jump-stores" id="jumpStores" hidden></button>
+      <div class="product-layout">
+        <div>
+          <div id="itemHero" class="item-hero"></div>
+          <h2 id="gridTitle" class="grid-title"></h2>
+          <div id="brandGrid" class="brand-grid"></div>
+          <div id="typeRow" class="product-row" style="flex-wrap:wrap"></div>
+          <p id="searchEmpty" class="empty-state"></p>
+        </div>
+        <aside id="nearby" class="nearby">
+          <h2>Within 10 miles</h2>
+          <p id="nearbyCount"></p>
+          <label for="originSelect">Measure from</label>
+          <select id="originSelect"></select>
+          <p id="originNote" class="origin-note"></p>
+          <div id="nearbyMap" class="nearby-map"></div>
+          <ol id="routeList" class="route"></ol>
+          <button id="routeMore" class="route-more" hidden></button>
+          <p id="nearbyBeyond" class="origin-note"></p>
+          <p class="origin-note">Matched by type of store. Stock isn't confirmed.</p>
+        </aside>
       </div>
-      <div id="searchProducts" class="product-row"></div>
-      <div class="section-head" style="margin-top:28px">
-        <h3>Stores likely to carry this</h3>
-      </div>
-      <div class="store-grid" id="searchStoreGrid"></div>
     </section>
 
     <!-- STORE DETAIL / REQUEST VIEW -->
@@ -94,7 +109,7 @@
         </div>
       </div>
 
-      <p class="detail-disclaimer">Items below are common products for this type of store, not this store's confirmed inventory — tap one (or type below) to ask directly.</p>
+      <p class="detail-disclaimer">Items below are common products for this type of store, not this store's confirmed inventory. Tap one to see brands and other stores nearby.</p>
 
       <nav class="dept-rail" id="deptRail" aria-label="Departments"></nav>
       <div id="deptRails"></div>
