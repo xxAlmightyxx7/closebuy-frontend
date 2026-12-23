@@ -408,3 +408,16 @@ main { max-width: 1080px; margin: 0 auto; padding: 0 20px 80px; }
   height: 11px;
   animation: skeleton-pulse 1.3s ease-in-out infinite;
 }
+
+/* ---- ACCESS CODE SCREEN ---- */
+body.locked > *:not(.gate):not(script) { display: none; }
+.gate { min-height: 100vh; background: var(--ink); color: var(--cream); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.gate[hidden] { display: none; }
+.gate-box { width: 100%; max-width: 340px; }
+.gate-art svg { display: block; width: 210px; max-width: 100%; height: auto; margin: 0 auto 18px; }
+.gate h1 { font-family: var(--display); font-weight: 700; font-size: 27px; line-height: 1.15; margin: 0 0 22px; text-align: center; }
+.gate label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 7px; }
+.gate input { width: 100%; padding: 13px 14px; font-size: 16px; border: 2px solid transparent; border-radius: 10px; margin-bottom: 12px; background: #fff; color: var(--ink); }
+.gate input:focus { outline: none; border-color: var(--accent); }
+.gate .btn-primary { background: var(--accent); color: var(--ink); }
+.gate p { font-size: 14px; min-height: 21px; margin: 12px 0 0; text-align: center; }

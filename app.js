@@ -247,8 +247,39 @@ function requestUserLocation(manual) {
   );
 }
 
-async function api(path, options) {
-  const res = await fetch(CLOSEBUY_API_BASE + path, options);
+// The site is private while we test. The backend refuses every request
+// without the access code, so this screen isn't the only thing guarding it.
+function accessCode() {
+  try { return localStorage.getItem("closebuy_code") || ""; } catch { return state.code || ""; }
+}
+function showGate(message) {
+  document.body.classList.add("locked");
+  el("gate").hidden = false;
+  el("gateMessage").textContent = message || "";
+  el("gateInput").focus();
+}
+el("gateForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  state.code = el("gateInput").value.trim();
+  if (!state.code) return;
+  try { localStorage.setItem("closebuy_code", state.code); } catch {}
+  el("gateMessage").textContent = "Checking… this can take up to a minute.";
+  loadAll();
+});
+
+async function api(path, options = {}) {
+  const res = await fetch(CLOSEBUY_API_BASE + path, {
+    ...options,
+    headers: { ...(options.headers || {}), "X-Access-Code": accessCode() },
+  });
+  if (res.status === 401 || res.status === 429) {
+    const { error } = await res.json().catch(() => ({}));
+    const err = new Error(error || "Access code needed");
+    err.locked = res.status === 401;
+    if (err.locked) showGate(accessCode() ? "That code didn't work. Try again." : "");
+    else if (!el("gate").hidden) el("gateMessage").textContent = err.message;
+    throw err;
+  }
   if (!res.ok) {
     let detail = "";
     try { detail = (await res.json()).error || ""; } catch {}
@@ -300,6 +331,11 @@ async function loadAll(attempt) {
       api("/stores"),
       api("/products"),
     ]);
+    if (document.body.classList.contains("locked")) {
+      document.body.classList.remove("locked");
+      requestUserLocation();
+    }
+    el("gate").hidden = true;
     state.stores = Array.isArray(stores) ? stores : [];
     state.products = Array.isArray(products) ? products : [];
     renderPhotoCredits();
@@ -307,6 +343,7 @@ async function loadAll(attempt) {
     renderProductRails();
     renderStoreGrid(currentCategoryStores());
   } catch (err) {
+    if (err.locked) return;
     console.error(err);
     // The backend is on a free tier that sleeps — a failed first attempt
     // usually just means it's waking up, so retry quietly before showing
@@ -316,6 +353,7 @@ async function loadAll(attempt) {
       setTimeout(() => loadAll(attempt + 1), 6000);
       return;
     }
+    el("gateMessage").textContent = `Couldn't open the site: ${err.message}. Try again in a minute.`;
     el("productRails").innerHTML = `<p class="empty-state">Couldn't reach the CloseBuy backend right now. ${escapeHtml(err.message)} — <button class="back-link" style="display:inline;padding:0;margin:0;" onclick="loadAll()">Try again</button></p>`;
     el("storeGrid").innerHTML = "";
     el("storeCount").textContent = "";
@@ -626,7 +664,7 @@ el("sendRequestBtn").addEventListener("click", async () => {
     // Only claim a text went out if the backend says one did.
     el("requestStatus").textContent = result.texted
       ? `Sent! We texted ${store.name} to check.`
-      : `Saved. We can't text ${store.name} automatically yet${store.phone ? `, so call ${store.phone} to check before you go` : ""}.`;
+      : "Saved as a test. No store was contacted.";
     el("sendRequestBtn").textContent = result.texted ? "Request sent" : "Request saved";
   } catch (err) {
     el("requestStatus").textContent = `Couldn't send that: ${err.message}`;
@@ -872,5 +910,5 @@ chatForm.addEventListener("submit", async (e) => {
 
 renderCartWidget();
 
+if (accessCode()) el("gateMessage").textContent = "Opening… this can take up to a minute.";
 loadAll();
-requestUserLocation();
