@@ -707,15 +707,16 @@ async function drawMap(from, list, ask) {
     mapLayer = L.layerGroup().addTo(map);
   }
   mapLayer.clearLayers();
-  const circle = L.circle([from.lat, from.lng], {
+  // Position the map before adding anything: Leaflet draws nothing until it has a view.
+  map.invalidateSize();
+  map.fitBounds(L.latLng(from.lat, from.lng).toBounds(RADIUS_MILES * 2 * 1609.34));
+  L.circle([from.lat, from.lng], {
     radius: RADIUS_MILES * 1609.34, color: "#4a1d4f", weight: 2, dashArray: "2 8", lineCap: "round", fillColor: "#ffaa4c", fillOpacity: 0.08, interactive: false,
   }).addTo(mapLayer);
   L.marker([from.lat, from.lng], { icon: L.divIcon({ className: "pin-start", iconSize: [18, 18] }), title: from.you ? "You" : from.label, zIndexOffset: 500 }).addTo(mapLayer);
   pins = list.map(({ s }, n) => L.marker([s.lat, s.lng], {
     icon: L.divIcon({ className: "pin-store", html: String(n + 1), iconSize: [26, 26] }), title: `${n + 1}. ${s.name}`, zIndexOffset: 400 - n,
   }).on("click", () => openStoreDetail(s.id, ask)).addTo(mapLayer));
-  map.invalidateSize();
-  map.fitBounds(circle.getBounds(), { padding: [4, 4] });
 }
 function highlightPin(n, on) {
   const pin = pins[n];
