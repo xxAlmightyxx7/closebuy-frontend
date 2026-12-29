@@ -27,23 +27,24 @@ const ICONS = {
 const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ICONS.store}</svg>`;
 
 // ---------- KINDS OF STORE ----------
-// label: shown to shoppers. color: its sticker. shelf: what its shop window says.
+// label: shown to shoppers. color: its sticker. usual: what its shop window
+// says until the store confirms what's in it. Kinds without one get no window.
 const KINDS = {
-  "Grocery": { icon: "basket", color: "#17693f", shelf: "Everyday groceries" },
-  "Pharmacy": { icon: "pill", color: "#a3345f", shelf: "Pharmacy basics" },
-  "Convenience": { icon: "store", color: "#e8842a", shelf: "Snacks and quick stops" },
-  "Beauty Supply": { icon: "lipstick", color: "#7b3b8c", shelf: "Hair and beauty supplies" },
-  "Pet": { icon: "paw", color: "#b3520e", label: "Pets", shelf: "For your pets" },
-  "Gift Shop": { icon: "gift", color: "#c23b4e", label: "Gifts", shelf: "Gift ideas" },
-  "Specialty/Liquor": { icon: "wine", color: "#6d1f3f", label: "Beer & wine", shelf: "Beer, wine and spirits" },
-  "Thrift/Resale": { icon: "shirt", color: "#2d6a78", label: "Thrift", shelf: "Secondhand finds" },
+  "Grocery": { icon: "basket", color: "#17693f", usual: "Usually at small groceries" },
+  "Pharmacy": { icon: "pill", color: "#a3345f", usual: "Usually at pharmacies" },
+  "Convenience": { icon: "store", color: "#e8842a", usual: "Usually at convenience stores" },
+  "Beauty Supply": { icon: "lipstick", color: "#7b3b8c", usual: "Usually at beauty supply shops" },
+  "Pet": { icon: "paw", color: "#b3520e", label: "Pets", usual: "Usually at pet shops" },
+  "Gift Shop": { icon: "gift", color: "#c23b4e", label: "Gifts", usual: "Usually at gift shops" },
+  "Specialty/Liquor": { icon: "wine", color: "#6d1f3f", label: "Beer & wine", usual: "Usually at beer and wine shops" },
+  "Thrift/Resale": { icon: "shirt", color: "#2d6a78", label: "Thrift", usual: "Usually at thrift shops" },
   "Beauty": { icon: "scissors", color: "#a3345f", label: "Salons" },
-  "Candle Shop": { icon: "candle", color: "#e8842a", label: "Candles", shelf: "Candles and scents" },
-  "Framing/Art": { icon: "frame", color: "#4a1d4f", label: "Frames & art", shelf: "Frames and art" },
-  "Fishing/Specialty": { icon: "fish", color: "#2d6a78", label: "Fishing", shelf: "Fishing gear" },
+  "Candle Shop": { icon: "candle", color: "#e8842a", label: "Candles", usual: "Usually at candle shops" },
+  "Framing/Art": { icon: "frame", color: "#4a1d4f", label: "Frames & art", usual: "Usually at frame shops" },
+  "Fishing/Specialty": { icon: "fish", color: "#2d6a78", label: "Fishing", usual: "Usually at fishing shops" },
   "Car Wash": { icon: "car", color: "#17693f", label: "Car care" },
   "Mini Mart": { icon: "store", color: "#e8842a" },
-  "Boutique/Fashion": { icon: "shirt", color: "#7b3b8c", label: "Clothing", shelf: "Clothes and accessories" },
+  "Boutique/Fashion": { icon: "shirt", color: "#7b3b8c", label: "Clothing", usual: "Usually at clothing shops" },
 };
 const kindName = (cat) => t(KINDS[cat]?.label || cat);
 function kindsHere() {
@@ -72,7 +73,7 @@ const ESSENTIAL = ["Grocery", "Pharmacy", "Convenience", "Beauty Supply", "Pet"]
 // The home page leads with stores people need every week, closest first.
 const essentialsFirst = (stores) => sortByDistance(stores).sort((a, b) => ESSENTIAL.includes(b.category) - ESSENTIAL.includes(a.category));
 const shopsFirst = (stores) => sortByDistance(stores).sort((a, b) => (a.category === "Beauty") - (b.category === "Beauty"));
-const confirmedCount = (store) => new Set(state.stock.filter((r) => r.store_id === store.id && r.in_stock).map((r) => r.type)).size;
+const confirmedCount = (store) => [...new Set(state.stock.filter((r) => r.store_id === store.id).map((r) => r.type))].filter((type) => stockOf(store, { name: type, type })?.in_stock).length;
 function shopInfoHtml(s) {
   const sure = confirmedCount(s);
   const what = s.cuisines?.length ? storeTags(s).join(", ") : kindName(s.category);
@@ -95,8 +96,12 @@ function wireStoreCards(box) {
 }
 // The big version on the home page, with a few things in the window.
 function storefrontHtml(store) {
-  const says = store.category === "Pet" && store.cuisines?.includes("birds") ? t("For your birds")
-    : store.cuisines?.length && store.category === "Grocery" ? t("{c} favorites", { c: t(CUISINES[store.cuisines[0]]) }) : t(KINDS[store.category]?.shelf || store.category);
+  // The window sits under a real store's name, so it says what we know.
+  const shown = shelfTypes(store, 4);
+  const sure = shown.every((p) => stockOf(store, p)?.in_stock);
+  const says = sure ? t("Confirmed in stock")
+    : store.category === "Pet" && store.cuisines?.includes("birds") ? t("Usually at bird shops")
+    : store.cuisines?.length && store.category === "Grocery" ? t("Usually at {c} groceries", { c: t(CUISINES[store.cuisines[0]]) }) : t(KINDS[store.category].usual);
   return `
     <article class="front">
       ${awningHtml(store)}
@@ -106,7 +111,7 @@ function storefrontHtml(store) {
         ${trailHtml(store)}
       </button>
       <p class="front-says">${escapeHtml(says)}</p>
-      <div class="window">${shelfTypes(store, 4).map((p) => productCardHtml(p, { store })).join("")}</div>
+      <div class="window">${shown.map((p) => productCardHtml(p, { store })).join("")}</div>
       <button class="front-in" data-store="${escapeHtml(store.id)}" aria-label="${escapeHtml(t("Step inside") + ": " + store.name)}">${t("Step inside")}${icon("right", 17)}</button>
     </article>`;
 }
@@ -125,7 +130,8 @@ function whereIs(type) {
 }
 // store: set when the card sits in one store. reason: why it's in season.
 function productCardHtml(p, { store, reason } = {}) {
-  const row = store && stockOf(store, { name: p.name, type: p.name });
+  const answer = store && stockOf(store, { name: p.name, type: p.name });
+  const row = answer?.in_stock ? answer : null;
   const w = store ? null : whereIs(p.name);
   const line = row ? `<span class="card-sub sure">✓ ${escapeHtml(stockLabel(row))}${row.price ? ` · $${Number(row.price).toFixed(2)}` : ""}</span>`
     : w?.sure ? `<span class="card-sub sure">✓ ${t(w.sure === 1 ? "Confirmed at 1 store" : "Confirmed at {n} stores", { n: w.sure })}</span>`
@@ -180,8 +186,8 @@ function shelfTypes(store, max = 14) {
 function homeStores() {
   const seen = new Set();
   return essentialsFirst(state.stores).filter((s) => {
-    const key = s.category + (s.cuisines?.[0] || "");
-    if (!KINDS[s.category]?.shelf || milesTo(s) > MAX_MILES || seen.has(key) || shelfTypes(s, 5).length < 4) return false;
+    const key = s.category + (["Grocery", "Pet"].includes(s.category) ? s.cuisines?.[0] || "" : "");
+    if (!KINDS[s.category]?.usual || milesTo(s) > MAX_MILES || seen.has(key) || shelfTypes(s, 5).length < 4) return false;
     return seen.add(key);
   }).slice(0, 8);
 }
@@ -191,8 +197,10 @@ function renderHot(hidden) {
   const trend = el("trendRail");
   if (hidden) { box.innerHTML = trend.innerHTML = ""; return; }
   const find = (type) => state.products.find((x) => x.name === type && x.is_main !== false) || state.products.find((x) => x.name === type);
-  const picks = (kind) => state.hot.picks.filter((p) => p.kind === kind && find(p.type)).slice(0, 6).map((p) => productCardHtml(find(p.type), { reason: (lang === "es" && p.reason_es) || p.reason }));
-  box.innerHTML = groupHtml({ title: t("Popular around you"), cards: state.hot.popular.filter(find).slice(0, 6).map((type) => productCardHtml(find(type))) })
+  // Growth figures stay off the cards: a number there reads like a price.
+  const max = window.innerWidth < 760 ? 4 : 6;
+  const picks = (kind) => state.hot.picks.filter((p) => p.kind === kind && find(p.type)).slice(0, max).map((p) => productCardHtml(find(p.type), { reason: kind === "season" && ((lang === "es" && p.reason_es) || p.reason) }));
+  box.innerHTML = groupHtml({ title: t("Popular around you"), cards: state.hot.popular.filter(find).slice(0, max).map((type) => productCardHtml(find(type))) })
     + groupHtml({ title: t("In season"), sub: t("What people cook and buy this time of year"), cards: picks("season"), kind: "season" });
   trend.innerHTML = groupHtml({ title: t("Growing across the US"), sub: t("National Instacart sales, Jan–Sep 2026 compared with 2025. Not local data yet."), cards: picks("trend") });
   wireGroups(box);
@@ -248,6 +256,7 @@ function openDept(cat, dept) {
 function stickerHtml(cat, n) {
   return `<button class="sticker-btn" data-cat="${escapeHtml(cat)}"><span class="sticker-face" style="--c:${KINDS[cat]?.color || "#4a1d4f"};--r:${[-4, 3, -2, 4, -3][n % 5]}deg">${icon(KINDS[cat]?.icon, 27)}</span><span>${escapeHtml(kindName(cat))}</span></button>`;
 }
+let allFronts = false; // set once a phone visitor asks for every storefront
 function renderBrowse(want = {}) {
   const b = state.browse = { cat: "all", dept: "", cuisine: "", all: false, ...want };
   whereCache = new Map();
@@ -283,10 +292,14 @@ function renderBrowse(want = {}) {
   renderHot(!home);
 
   const rails = el("productRails");
+  // A phone starts with four storefronts, so the page isn't endless.
+  const fronts = home ? homeStores() : [];
+  const few = !allFronts && window.innerWidth < 760 && fronts.length > 5 ? 4 : fronts.length;
   if (home) rails.innerHTML = `
     <div class="street-head"><h2 class="rail-title">${t(measureFrom().you ? "Down the street from you" : "Down the street in {t}", { t: measureFrom().label })}</h2>
       <p class="group-sub">${t("Windows show what each kind of shop usually carries. Stock isn't confirmed unless it says so.")}</p></div>
-    <div class="street">${homeStores().map(storefrontHtml).join("")}</div>
+    <div class="street">${fronts.slice(0, few).map(storefrontHtml).join("")}</div>
+    ${few < fronts.length ? `<button class="route-more" id="moreFronts">${t("Show {n} more", { n: fronts.length - few })}</button>` : ""}
     <button class="btn-map" id="toMap">${icon("map")}${t("See all {n} shops on the map", { n: state.stores.length })}</button>`;
   else if (b.all) rails.innerHTML = "";
   else if (b.dept) {
@@ -306,6 +319,12 @@ function renderBrowse(want = {}) {
   if (!home && !b.all) rails.insertAdjacentHTML("beforeend", `<div class="keep-going"><p>${t("Keep walking")}</p><span>${t("{n} small shops and counting.", { n: state.stores.length })}</span>
     <button class="btn-map" id="toMap">${icon("map")}${t("See them all on the map")}</button></div>`);
   wireGroups(rails);
+  document.getElementById("moreFronts")?.addEventListener("click", () => {
+    allFronts = true;
+    renderBrowse(b);
+    // The button is gone, so move on to the first new storefront.
+    rails.querySelectorAll(".front-head")[few]?.focus({ preventScroll: true });
+  });
   document.getElementById("toMap")?.addEventListener("click", () => goTo("stores"));
   syncListButtons();
   renderNav();

@@ -5,9 +5,14 @@ const MAYBE_SHOWN = 3; // unconfirmed stores to show before "show more"
 
 // ---------- CONFIRMED STOCK ----------
 // state.stock is newest first and already limited to the last 14 days.
+// The store's own answer always wins. A shopper can add a ✓ when the store
+// hasn't answered, but "didn't find it" never hides a store: with few visitors
+// that would be one person's word. It only cancels an earlier shopper's ✓.
 function stockOf(store, { name, type }) {
   const wantedType = type || name;
-  return state.stock.find((r) => r.store_id === store.id && r.type === wantedType && (!r.item || r.item === name || name === wantedType)) || null;
+  const rows = state.stock.filter((r) => r.store_id === store.id && r.type === wantedType && (!r.item || r.item === name || name === wantedType));
+  const own = rows.find((r) => r.source !== "shopper");
+  return own || (rows[0]?.in_stock ? rows[0] : null);
 }
 function stockLabel(row) {
   const d = new Intl.DateTimeFormat(lang === "es" ? "es-MX" : "en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" }).format(new Date(row.checked_at));

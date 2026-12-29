@@ -206,7 +206,7 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 24px 70px; }
 
 .back-link {
   background: none; border: none; color: var(--ink-soft); font: inherit; font-weight: 600;
-  cursor: pointer; padding: 0; margin-bottom: 8px; font-size: 13.5px;
+  cursor: pointer; padding: 12px 14px 12px 0; margin: -12px 0 -4px; font-size: 13.5px;
 }
 .back-link:hover { color: var(--ink); }
 
