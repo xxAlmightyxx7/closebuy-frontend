@@ -129,7 +129,7 @@ const ES = {
   "Try again": "Intentar de nuevo",
   "Show {n} more": "Mostrar {n} más",
   "See the route": "Ver la ruta",
-  "In order from where you start, about {m} miles in a straight line. A ✓ means a store confirmed it.": "En orden desde donde sales, unas {m} millas en línea recta. ✓ significa que la tienda lo confirmó.",
+  "In order from where you start, about {m} miles in a straight line. A ✓ means a store or another shopper confirmed it.": "En orden desde donde sales, unas {m} millas en línea recta. ✓ significa que la tienda u otro cliente lo confirmó.",
   "Open in Google Maps": "Abrir en Google Maps",
   "Other options": "Otras opciones",
   "Popular around you": "Popular cerca de ti",

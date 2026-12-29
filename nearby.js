@@ -273,7 +273,7 @@ function renderListResults() {
           <span class="route-miles">${n ? "+" : ""}${leg.toFixed(1)} mi</span>
         </button></li>`).join("")}
       </ol>
-      <p class="origin-note">${left.length ? t("No store found within 10 miles for: {x}.", { x: names(left) }) + " " : ""}${t("In order from where you start, about {m} miles in a straight line. A ✓ means a store confirmed it.", { m: stops.reduce((sum, s) => sum + s.leg, 0).toFixed(1) })}</p>
+      <p class="origin-note">${left.length ? t("No store found within 10 miles for: {x}.", { x: names(left) }) + " " : ""}${t("In order from where you start, about {m} miles in a straight line. A ✓ means a store or another shopper confirmed it.", { m: stops.reduce((sum, s) => sum + s.leg, 0).toFixed(1) })}</p>
       <div class="plan-actions">
         <button class="btn-primary" id="askAll">${stops.length === 1 ? t("Ask this store") : t("Ask all {n} stores", { n: stops.length })}</button>
         <a class="route-more" id="openRoute" href="${escapeHtml(maps)}" target="_blank" rel="noopener">${t("Open in Google Maps")}</a>
