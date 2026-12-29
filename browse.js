@@ -229,7 +229,11 @@ function goTo(place) {
   if (place !== "list") el("cartPanel").hidden = true;
   if (place !== "ask") el("chatPanel").hidden = true;
   if (place === "home") return selectCategory("all");
-  if (place === "stores") return openPage(() => { renderBrowse({ all: true }); window.scrollTo({ top: 0 }); });
+  if (place === "stores") {
+    // Tapping Shops while already there just goes back to the top.
+    if (state.browse.all && !el("browseView").hidden) return window.scrollTo({ top: 0 });
+    return openPage(() => { renderBrowse({ all: true }); window.scrollTo({ top: 0 }); });
+  }
   if (place === "list") { el("toast").classList.remove("on"); el("cartPanel").hidden = !el("cartPanel").hidden; return; }
   if (place === "ask") el("chatToggle").click();
 }
