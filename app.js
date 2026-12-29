@@ -51,7 +51,7 @@ const itemText = (i) => (lang === "es" && i.description_es) || i.description || 
 // No cuisines means most stores of that kind carry it.
 const fits = (cuisines, store) => !cuisines?.length || cuisines.some((c) => store.cuisines?.includes(c));
 const sellsType = (store, type) => state.products.some((p) => p.name === type && p.category === store.category && fits(p.cuisines, store));
-const storeTags = (s) => (s.cuisines?.length ? s.cuisines.map((c) => t(CUISINES[c])) : [String(s.language || "").split("/").map((w) => t(w)).join("/")]).filter(Boolean);
+const storeTags = (s) => (s.cuisines?.length ? s.cuisines.map((c) => t(CUISINES[c])) : s.language === "English" ? [] : [String(s.language || "").split("/").map((w) => t(w)).join("/")]).filter(Boolean);
 
 // Photos live in the products table (image_url, image_credit, image_source),
 // so new products and photos show up without touching this file. Items with
@@ -488,7 +488,7 @@ function renderStoreMeta(store) {
 // usually carries. A grocery's own specialties get the first shelf.
 function departmentsFor(store) {
   const list = state.products
-    .filter((p) => p.category === store.category && p.department && fits(p.cuisines, store))
+    .filter((p) => p.category === store.category && p.department && fits(p.cuisines, store) && stockOf(store, p)?.in_stock !== false) // not what the store said it lacks
     .sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url) || (a.cuisines?.length || 9) - (b.cuisines?.length || 9));
   const special = list.filter((p) => p.cuisines?.length && p.cuisines.length <= 2);
   const shelves = new Map();
