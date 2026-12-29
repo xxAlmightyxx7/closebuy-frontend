@@ -142,7 +142,9 @@ function loadLeaflet() {
     document.head.append(css, js);
   });
 }
-// miles draws the search circle; path draws the line between stops.
+// miles draws the search circle; path draws the line between stops. With many
+// stops the pins shrink and the map opens on the closest ones.
+const CLOSE_UP = 15;
 async function drawMap(id, from, stops, { miles, path } = {}) {
   const box = el(id);
   try { await loadLeaflet(); } catch { box.hidden = true; return; }
@@ -161,7 +163,7 @@ async function drawMap(id, from, stops, { miles, path } = {}) {
   map.invalidateSize();
   const points = [[from.lat, from.lng], ...stops.map(({ store }) => [store.lat, store.lng])];
   if (miles) map.fitBounds(L.latLng(from.lat, from.lng).toBounds(miles * 2 * 1609.34));
-  else map.fitBounds(points, { padding: [34, 34], maxZoom: 14 });
+  else map.fitBounds(points.slice(0, CLOSE_UP + 1), { padding: stops.length > CLOSE_UP ? [16, 16] : [34, 34], maxZoom: 14 });
   if (miles) {
     L.circle([from.lat, from.lng], {
       radius: miles * 1609.34, color: "#4a1d4f", weight: 2, dashArray: "2 8", lineCap: "round", fillColor: "#ffaa4c", fillOpacity: 0.08, interactive: false,
@@ -169,8 +171,15 @@ async function drawMap(id, from, stops, { miles, path } = {}) {
   }
   if (path) L.polyline(points, { color: "#4a1d4f", weight: 4, dashArray: "1 9", lineCap: "round", interactive: false }).addTo(layer);
   L.marker([from.lat, from.lng], { icon: L.divIcon({ className: "pin-start", iconSize: [18, 18] }), title: from.you ? t("You are here") : from.label, zIndexOffset: 500 }).addTo(layer);
-  const drawn = stops.map(({ store, sure, wanted }, n) => L.marker([store.lat, store.lng], {
-    icon: L.divIcon({ className: "pin-store" + (sure ? " sure" : ""), html: String(n + 1), iconSize: [26, 26] }), title: `${n + 1}. ${store.name}`, zIndexOffset: 400 - n,
+  // Shops at the same address would hide each other, so they fan out a little.
+  const taken = {};
+  const spot = ({ lat, lng }) => {
+    const k = (taken[`${lat},${lng}`] = (taken[`${lat},${lng}`] ?? -1) + 1);
+    return k ? [lat + 0.0012 * Math.sin(k * 2), lng + 0.0016 * Math.cos(k * 2)] : [lat, lng];
+  };
+  const size = stops.length > CLOSE_UP ? 22 : 26;
+  const drawn = stops.map(({ store, sure, wanted }, n) => L.marker(spot(store), {
+    icon: L.divIcon({ className: "pin-store" + (sure ? " sure" : "") + (size < 26 ? " small" : ""), html: String(n + 1), iconSize: [size, size] }), title: `${n + 1}. ${store.name}`, zIndexOffset: 400 - n,
   }).on("click", () => openStoreDetail(store.id, wanted)).addTo(layer));
   if (id === "nearbyMap") pins = drawn;
 }
@@ -288,25 +297,6 @@ function renderListResults() {
   el("listResults").querySelectorAll(".list-match-card").forEach((b, n) => b.addEventListener("click", () => openStoreDetail(b.dataset.id, list[n].items)));
   document.getElementById("otherMore")?.addEventListener("click", () => { otherShown = true; renderListResults(); });
   drawMap("listMap", from, stops.map((s) => ({ store: s.store, wanted: s.items, sure: s.items.every((i) => stockOf(s.store, i)) })), { path: true });
-}
-
-// ---------- HOT AND IN SEASON ----------
-
-function renderHot(hidden) {
-  const box = el("hotRails");
-  const known = (type) => state.products.some((p) => p.name === type);
-  const card = (type, reason) => {
-    const p = state.products.find((x) => x.name === type && x.is_main !== false) || state.products.find((x) => x.name === type);
-    return productCardHtml(p).replace("</div>\n      <button", `</div>${reason ? `<div class="product-why">${escapeHtml(reason)}</div>` : ""}\n      <button`);
-  };
-  const rail = (title, cards, note) => !cards.length ? "" : `
-    <div class="rail-block"><div class="rail-title">${title}</div><div class="product-row">${cards.join("")}</div>${note ? `<p class="shelf-note">${note}</p>` : ""}</div>`;
-  const picks = (kind) => state.hot.picks.filter((p) => p.kind === kind && known(p.type)).map((p) => card(p.type, (lang === "es" && p.reason_es) || p.reason));
-  box.hidden = hidden;
-  box.innerHTML = rail("🔥 " + t("Popular around you"), state.hot.popular.filter(known).map((type) => card(type)))
-    + rail("❄️ " + t("In season"), picks("season"))
-    + rail("📈 " + t("Growing across the US"), picks("trend"), t("National Instacart sales, Jan–Sep 2026 compared with 2025. Not local data yet."));
-  wireProductCards(box);
 }
 
 // ---------- ANONYMOUS COUNTING ----------

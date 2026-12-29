@@ -1,41 +1,16 @@
 // CloseBuy frontend — talks directly to the live backend at CLOSEBUY_API_BASE
 // (see config.js). No build step, no framework: plain fetch + DOM.
 
-const CATEGORY_ICONS = {
-  "Grocery": "🛒",
-  "Pharmacy": "💊",
-  "Convenience": "🏪",
-  "Beauty": "💄",
-  "Beauty Supply": "💇",
-  "Mini Mart": "🏬",
-  "Car Wash": "🚗",
-  "Fishing/Specialty": "🎣",
-  "Specialty/Liquor": "🍷",
-  "Pet": "🐾",
-  "Gift Shop": "🎁",
-  "Candle Shop": "🕯️",
-  "Boutique/Fashion": "👗",
-  "Thrift/Resale": "♻️",
-  "Framing/Art": "🖼️",
-};
-
-const DEPT_EMOJI = {
-  "Produce": "🥬", "Meat & Seafood": "🍗", "Dairy & Eggs": "🥛", "Pantry": "🥫",
-  "Frozen": "🧊", "Beverages": "🥤", "Medicine": "💊", "Personal Care": "🧴",
-  "Vitamins": "💊", "Baby Care": "🍼", "Snacks": "🍪", "Drinks": "🥤",
-  "Groceries": "🛒", "Tobacco & Vape": "🚬", "Everyday Essentials": "🔌",
-  "Hair Care": "💇", "Skin Care": "🧴", "Nails": "💅", "Tools": "🛠️",
-  "Hair Extensions": "💁", "Hair Products": "🧴", "Cosmetics": "💄",
-  "Wash Packages": "🚿", "Interior": "🧹", "Add-ons": "✨", "Tackle": "🎣",
-  "Bait": "🪱", "Gear": "🎒", "Beer": "🍺", "Wine": "🍷", "Spirits": "🥃",
-  "Mixers & Ice": "🧊", "Food": "🐶", "Supplies": "🧸", "Health & Grooming": "🩺",
-  "Cards & Stationery": "✉️", "Home & Decor": "🏠", "Seasonal & Gifts": "🎉",
-  "Local & Handmade": "🧵", "Candles": "🕯️", "Home Fragrance": "🌸",
-  "Bath & Body": "🧴", "Apparel": "👕", "Accessories": "👜", "Footwear": "👟",
-  "Secondhand Clothing": "👕", "Housewares": "🍽️", "Furniture": "🛋️",
-  "Jewelry & Accessories": "💍", "Custom Framing": "🖼️", "Art & Prints": "🎨",
-  "Framing Supplies": "🧰", "Bakery": "🍞", "Household": "🧼",
-};
+// The order departments appear in, everywhere.
+const DEPT_ORDER = [
+  "Produce", "Meat & Seafood", "Dairy & Eggs", "Bakery", "Pantry", "Frozen", "Snacks", "Beverages", "Household",
+  "Personal Care", "Medicine", "Vitamins", "Baby Care", "Drinks", "Groceries", "Everyday Essentials", "Tobacco & Vape",
+  "Hair Products", "Hair Extensions", "Cosmetics", "Hair Care", "Skin Care", "Nails", "Tools",
+  "Food", "Supplies", "Health & Grooming", "Seasonal & Gifts", "Home & Decor", "Cards & Stationery", "Local & Handmade",
+  "Candles", "Home Fragrance", "Bath & Body", "Beer", "Wine", "Spirits", "Mixers & Ice",
+  "Secondhand Clothing", "Housewares", "Furniture", "Jewelry & Accessories", "Apparel", "Accessories", "Footwear",
+  "Custom Framing", "Art & Prints", "Framing Supplies", "Tackle", "Bait", "Gear", "Wash Packages", "Interior", "Add-ons",
+];
 // Groceries and pet shops differ by what they specialize in. The keys match the "cuisines"
 // columns on stores, products and catalog_items.
 const CUISINES = {
@@ -60,8 +35,7 @@ const state = {
   items: [], // brand-name products, grouped by product type (see PRODUCT PAGES)
   origin: recall("closebuy_town", ""), // town to measure from, or "" to use the visitor's location
   radius: Number(recall("closebuy_radius", 5)), // miles shown on product pages: 3, 5 or 10
-  activeCategory: "all",
-  cuisine: "", // only used on the Grocery page
+  browse: { cat: "all", dept: "", cuisine: "", all: false }, // see browse.js
   currentStore: null,
   userLoc: null, // { lat, lng } once/if the browser grants geolocation
   cart: recall("closebuy_list", []), // { name, category, type } — "My List", not a checkout cart (see README)
@@ -81,22 +55,21 @@ const storeTags = (s) => (s.cuisines?.length ? s.cuisines.map((c) => t(CUISINES[
 
 // Photos live in the products table (image_url, image_credit, image_source),
 // so new products and photos show up without touching this file. Items with
-// no photo keep their emoji. Packaging shots are shown whole, not cropped.
+// no photo show their category icon. Packaging shots are shown whole, not cropped.
 function photoFor(name, category) {
   const key = String(name).toLowerCase();
   const matches = state.products.filter((p) => p.image_url && p.name.toLowerCase() === key);
   return matches.find((p) => p.category === category) || matches[0] || null;
 }
-function imgWrapHtml(name, emoji, category) {
+function imgWrapHtml(name, category) {
   const p = photoFor(name, category);
   const url = p && /^https:\/\//.test(p.image_url) ? p.image_url : "";
-  const fit = /open(food|beauty|products|petfood)facts\.org/.test(url) ? "object-fit:contain;background:#fff;" : "";
+  const pack = /open(food|beauty|products|petfood)facts\.org/.test(url);
   return `
-    <div class="img-wrap">
-      <span class="item-emoji">${emoji}</span>
-      ${url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" style="${fit}" onerror="this.style.display='none'" />` : ""}
-    </div>
-  `;
+    <span class="img-wrap${pack ? " pack" : ""}">
+      ${icon(KINDS[category]?.icon, 30)}
+      ${url ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" onerror="this.remove()" />` : ""}
+    </span>`;
 }
 
 // Most of these photos are free to use on condition that we credit the
@@ -155,12 +128,6 @@ function toast(msg) {
   toastTimer = setTimeout(() => el("toast").classList.remove("on"), 2600);
 }
 
-function currentCategoryStores() {
-  return state.activeCategory === "all"
-    ? state.stores
-    : state.stores.filter((s) => s.category === state.activeCategory && (!state.cuisine || s.cuisines?.includes(state.cuisine)));
-}
-
 function requestUserLocation(manual) {
   if (!("geolocation" in navigator)) {
     if (manual) toast(t("This browser can't share your location. Pick a town instead."));
@@ -197,7 +164,8 @@ function syncTownSelects() {
 function refreshDistances() {
   syncTownSelects();
   if (!state.stores.length) return;
-  renderStoreGrid(currentCategoryStores());
+  whereCache = new Map();
+  if (!el("browseView").hidden) renderBrowse(state.browse);
   if (nearbyArgs && !el("searchView").hidden) renderNearby(...nearbyArgs);
   if (!el("listView").hidden) renderListResults();
   if (!el("detailView").hidden && state.currentStore) renderStoreMeta(state.currentStore);
@@ -246,40 +214,10 @@ async function api(path, options = {}) {
 
 // ---------- DATA LOADING ----------
 
-// Skeleton placeholders so the first paint never looks broken/blank while
-// the free-tier backend wakes up (cold start can take 20-40s).
-function skeletonRailHtml() {
-  return `
-    <div class="rail-block">
-      <div class="skeleton-text" style="width:110px;height:15px;margin:28px 0 12px;"></div>
-      <div class="product-row">
-        ${Array(6).fill(`
-          <div class="product-card skeleton-card">
-            <div class="skeleton-box" style="width:26px;height:26px;margin-bottom:10px;"></div>
-            <div class="skeleton-text" style="width:85%;"></div>
-            <div class="skeleton-text" style="width:50%;margin-top:6px;height:8px;"></div>
-          </div>
-        `).join("")}
-      </div>
-    </div>
-  `;
-}
-function skeletonStoreGridHtml() {
-  return Array(6).fill(`
-    <div class="store-card skeleton-card">
-      <div class="store-main" style="width:100%;">
-        <div class="skeleton-text" style="width:65%;height:13px;"></div>
-        <div class="skeleton-text" style="width:40%;margin-top:9px;height:10px;"></div>
-      </div>
-    </div>
-  `).join("");
-}
-
 async function loadAll(attempt) {
   attempt = attempt || 1;
   if (attempt === 1) {
-    el("productRails").innerHTML = skeletonRailHtml().repeat(3);
-    el("storeGrid").innerHTML = skeletonStoreGridHtml();
+    el("productRails").innerHTML = skeletonHtml();
     el("storeCount").textContent = t("Loading stores…");
   }
   try {
@@ -304,9 +242,7 @@ async function loadAll(attempt) {
     state.stock = Array.isArray(stock) ? stock : [];
     state.hot = hot;
     renderPhotoCredits();
-    renderCategoryRail();
-    renderProductRails();
-    renderStoreGrid(currentCategoryStores());
+    renderBrowse();
     renderCartWidget();
     askAboutVisit();
   } catch (err) {
@@ -327,148 +263,6 @@ async function loadAll(attempt) {
   }
 }
 
-// ---------- RENDER: CATEGORY RAIL ----------
-
-function renderCategoryRail() {
-  const have = new Set(state.stores.map((s) => s.category).filter(Boolean));
-  const known = Object.keys(CATEGORY_ICONS).filter((c) => have.has(c));
-  const cats = ["all", ...known, ...[...have].filter((c) => !CATEGORY_ICONS[c])];
-  el("catRail").innerHTML = cats.map((c) => `
-    <button class="cat-chip ${c === state.activeCategory ? "active" : ""}" data-cat="${escapeHtml(c)}">
-      ${c === "all" ? `🔎 ${t("All")}` : `${CATEGORY_ICONS[c] || "🏷️"} ${escapeHtml(t(c))}`}
-    </button>
-  `).join("");
-  el("catRail").querySelectorAll(".cat-chip").forEach((btn) => btn.addEventListener("click", () => selectCategory(btn.dataset.cat)));
-}
-function selectCategory(cat) {
-  const across = el("catRail").scrollLeft;
-  state.activeCategory = cat;
-  state.cuisine = "";
-  showAllStores = false;
-  renderCategoryRail();
-  el("catRail").scrollLeft = across;
-  renderProductRails();
-  renderStoreGrid(currentCategoryStores());
-  showBrowseView();
-  window.scrollTo({ top: 0 });
-}
-
-// ---------- RENDER: PRODUCT RAILS ----------
-
-// Selecting a category clears every other category's rail — only the
-// products for that one category show, so the page reads as a filtered
-// view rather than the full catalog with one section highlighted.
-function renderProductRails() {
-  const byCategory = {};
-  for (const p of state.products) {
-    if (state.cuisine && !p.cuisines?.includes(state.cuisine)) continue;
-    if (state.activeCategory !== "all" && p.category !== state.activeCategory) continue;
-    // Bar Soap is sold by several kinds of store but has one home shelf
-    // (is_main in the products table), so the front page shows it once.
-    if (state.activeCategory === "all" && p.is_main === false) continue;
-    (byCategory[p.category] ||= []).push(p);
-  }
-  // The home page shows a taste of each category, photos first. Picking a
-  // category shows everything in it.
-  const filtered = state.activeCategory !== "all";
-  document.querySelector(".hero").hidden = filtered;
-  renderHot(filtered);
-  const pick = (list) => {
-    const sorted = [...list].sort((a, b) => Boolean(b.image_url) - Boolean(a.image_url)
-      || (state.cuisine ? a.cuisines.length - b.cuisines.length : 0));
-    return filtered ? sorted : sorted.slice(0, 18);
-  };
-  const order = Object.keys(CATEGORY_ICONS).filter((c) => byCategory[c]);
-  el("productRails").innerHTML = (state.activeCategory === "Grocery" ? cuisineChipsHtml() : "") + order.map((cat) => `
-    <div class="rail-block">
-      <div class="rail-title">${CATEGORY_ICONS[cat] || "🏷️"} ${escapeHtml(t(state.cuisine ? CUISINES[state.cuisine] : cat))}
-        ${filtered ? "" : `<button class="see-all" data-cat="${escapeHtml(cat)}" aria-label="${t("See all")}: ${escapeHtml(t(cat))}">${t("See all")}</button>`}</div>
-      <div class="product-row"${filtered ? ' style="flex-wrap:wrap"' : ""}>
-        ${pick(byCategory[cat]).map(productCardHtml).join("")}
-      </div>
-    </div>
-  `).join("");
-
-  wireProductCards(el("productRails"));
-  el("productRails").querySelectorAll("[data-cuisine]").forEach((b) => b.addEventListener("click", () => {
-    state.cuisine = b.dataset.cuisine;
-    renderProductRails();
-    renderStoreGrid(currentCategoryStores());
-  }));
-  el("productRails").querySelectorAll(".see-all").forEach((b) => b.addEventListener("click", () => selectCategory(b.dataset.cat)));
-  syncListButtons();
-}
-
-function cuisineChipsHtml() {
-  const have = Object.keys(CUISINES).filter((c) => state.stores.some((s) => s.category === "Grocery" && s.cuisines?.includes(c)));
-  return `<div class="dept-rail cuisine-rail">${["", ...have].map((c) => `
-    <button class="dept-chip ${c === state.cuisine ? "active" : ""}" data-cuisine="${c}">${escapeHtml(t(c ? CUISINES[c] : "All groceries"))}</button>`).join("")}</div>`;
-}
-
-function productCardHtml(p) {
-  return `
-    <div class="product-card" data-name="${escapeHtml(p.name)}" data-category="${escapeHtml(p.category)}">
-      ${imgWrapHtml(p.name, CATEGORY_ICONS[p.category] || "🏷️", p.category)}
-      <div class="product-name">${escapeHtml(typeName(p.name))}</div>
-      <button class="item-ask-btn" type="button" tabindex="-1">+</button>
-    </div>
-  `;
-}
-
-// Shared wiring for any container of .product-card nodes: click the card to
-// search for it, click the "+" to add it to the list instead (without also
-// triggering the search navigation).
-function wireProductCards(container) {
-  container.querySelectorAll(".product-card").forEach((card) => {
-    card.addEventListener("click", () => openType(card.dataset.name));
-    card.querySelector(".item-ask-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleList(card.dataset.name, card.dataset.category, card.dataset.name);
-    });
-  });
-}
-
-// ---------- RENDER: STORE GRID ----------
-
-let showAllStores = false;
-function renderStoreGrid(stores) {
-  const sorted = sortByDistance(stores);
-  const cat = state.activeCategory;
-  el("storesHeading").textContent = cat === "all" ? t("All stores") : t("{c} stores", { c: t(state.cuisine ? CUISINES[state.cuisine] : cat) });
-  el("storeCount").textContent = `${stores.length === 1 ? t("1 independent store") : t("{n} independent stores", { n: stores.length })}, ${measureFrom().you ? t("closest to you first") : t("closest to {t} first", { t: measureFrom().label })}`;
-  el("heroStores").textContent = t("See all {n} stores", { n: state.stores.length });
-  if (!sorted.length) {
-    el("storeGrid").innerHTML = `<p class="empty-state">${t("No stores in this category yet.")}</p>`;
-    el("storeMore").hidden = true;
-    return;
-  }
-  el("storeGrid").innerHTML = (showAllStores ? sorted : sorted.slice(0, 12)).map(storeCardHtml).join("");
-  el("storeMore").hidden = showAllStores || sorted.length <= 12;
-  el("storeMore").textContent = t("Show all {n} stores", { n: sorted.length });
-  el("storeGrid").querySelectorAll(".store-card").forEach((card) => {
-    card.addEventListener("click", () => openStoreDetail(card.dataset.id));
-  });
-}
-
-function storeCardHtml(s) {
-  const dist = distanceLabel(s);
-  return `
-    <button class="store-card" data-id="${escapeHtml(s.id)}">
-      <div class="store-main">
-        <div class="store-name">${escapeHtml(s.name)}</div>
-        <div class="store-meta">${escapeHtml(t(s.category))} · ${escapeHtml(s.city)}${dist ? ` · ${dist}` : ""}</div>
-        <div class="tag-row">
-          ${storeTags(s).map((x) => `<span class="tag">${escapeHtml(x)}</span>`).join("")}
-          ${statusHtml(s)}
-        </div>
-      </div>
-      <div class="store-side">
-        <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
-      </div>
-    </button>
-  `;
-}
-
 // ---------- MOVING BETWEEN PAGES ----------
 // Keeps the browser's own Back button working inside the site.
 const pages = []; // { render, y } — y is how far down the shopper had scrolled
@@ -484,11 +278,11 @@ function openPage(render, { replace = false } = {}) {
   }
   render();
 }
-function goBack() { pages.length ? history.back() : showBrowseView(); }
+function goBack() { pages.length ? history.back() : showHome(); }
 window.addEventListener("popstate", () => {
   pages.pop();
   const page = pages[pages.length - 1];
-  page ? page.render() : showBrowseView();
+  page ? page.render() : showHome();
   window.scrollTo(0, page ? page.y : homeY);
 });
 
@@ -580,11 +374,17 @@ function brandCardHtml(i) {
         <span class="brand-photo">${safeImg(i.image_url)}</span>
         <span class="brand-label">${escapeHtml(i.brand || "")}</span>
         <span class="brand-name">${escapeHtml(i.name)}</span>
-        ${i.size ? `<span class="brand-size">${escapeHtml(i.size)}</span>` : ""}
         <span class="brand-desc">${escapeHtml(itemText(i))}</span>
       </button>
-      <button class="brand-add" data-add="${escapeHtml(i.id)}">Add to my list</button>
+      <div class="card-foot"><span class="brand-size">${escapeHtml(i.size || "")}</span><button class="brand-add add-dot" data-add="${escapeHtml(i.id)}"></button></div>
     </article>`;
+}
+function wireBrandCards(box) {
+  box.querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(b.dataset.item)));
+  box.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
+    const i = state.items.find((x) => x.id === b.dataset.add);
+    if (i) toggleList(i.name, i.type, i.type);
+  }));
 }
 
 function renderProductPage({ title, hero, items, types, storeTypes, gridTitle, ask, query, only }) {
@@ -610,7 +410,7 @@ function renderProductPage({ title, hero, items, types, storeTypes, gridTitle, a
       <button class="btn-primary" data-add="${escapeHtml(hero.id)}">Add to my list</button>
       <p class="photo-credit">${t("Photo:")} <a href="${/^https:\/\//.test(hero.image_source || "") ? escapeHtml(hero.image_source) : "#"}" target="_blank" rel="noopener">${escapeHtml(hero.image_credit || "")}</a>. ${t("Packaging may differ.")}</p>
     </div>` : solo ? `
-    <div class="hero-photo">${soloPhoto ? safeImg(soloPhoto.image_url, typeName(solo), true) : `<span class="hero-emoji">${CATEGORY_ICONS[state.products.find((p) => p.name === solo)?.category] || "🏷️"}</span>`}</div>
+    <div class="hero-photo">${soloPhoto ? safeImg(soloPhoto.image_url, typeName(solo), true) : `${icon(KINDS[state.products.find((p) => p.name === solo)?.category]?.icon, 72)}`}</div>
     <div>
       <h2>${escapeHtml(typeName(solo))}</h2>
       <button class="btn-primary" data-add-type="${escapeHtml(solo)}">${t("Add to my list")}</button>
@@ -619,16 +419,13 @@ function renderProductPage({ title, hero, items, types, storeTypes, gridTitle, a
   el("gridTitle").textContent = hero && count ? gridTitle : "";
   el("brandGrid").innerHTML = items.map(brandCardHtml).join("");
   const cards = solo ? [] : types.map((name) => state.products.find((p) => p.name === name)).filter(Boolean);
-  el("typeRow").innerHTML = cards.map(productCardHtml).join("");
+  el("typeRow").innerHTML = cards.map((p) => productCardHtml(p)).join("");
   el("searchEmpty").textContent = !hero && !solo && !count && !cards.length ? t("Nothing matches that yet. Try a simpler word, like lotion or coffee.") : "";
 
-  el("searchView").querySelectorAll("[data-item]").forEach((b) => b.addEventListener("click", () => openItem(b.dataset.item)));
-  el("searchView").querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => {
-    const i = state.items.find((x) => x.id === b.dataset.add);
-    if (i) toggleList(i.name, i.type, i.type);
-  }));
+  wireBrandCards(el("searchView"));
   el("itemHero").querySelector("[data-add-type]")?.addEventListener("click", () => toggleList(solo, solo, solo));
   wireProductCards(el("typeRow"));
+  renderRelated(query ? null : storeTypes[0]);
   syncListButtons();
   renderNearby(storeTypes, ask, only);
   if (!query) window.scrollTo({ top: 0 });
@@ -661,7 +458,7 @@ function renderStoreDetail(storeId, wanted) {
   state.currentStore = store;
   state.wanted = wanted;
 
-  el("detailIcon").textContent = CATEGORY_ICONS[store.category] || "🏷️";
+  el("detailAwning").innerHTML = awningHtml(store);
   el("detailName").textContent = store.name;
   renderStoreMeta(store);
   el("detailAddress").textContent = store.address || store.city;
@@ -675,6 +472,7 @@ function renderStoreDetail(storeId, wanted) {
   renderStoreCatalog(store);
 
   showView("detailView");
+  wireGroups(el("deptRails"));
   window.scrollTo({ top: 0, behavior: "auto" });
 }
 
@@ -683,7 +481,7 @@ function renderStoreMeta(store) {
   const dist = distanceLabel(store);
   const place = from.you ? t("you") : from.label === store.city ? t("the town center") : from.label;
   el("detailMeta").textContent = dist ? `${store.city} · ${t("{d} from {p}", { d: dist, p: place })}` : store.city;
-  el("detailTags").innerHTML = [t(store.category), ...storeTags(store)].map((x) => `<span class="tag">${escapeHtml(x)}</span>`).join("") + statusHtml(store);
+  el("detailTags").innerHTML = [...new Set([kindName(store.category), ...storeTags(store)])].map((x) => `<span class="tag">${escapeHtml(x)}</span>`).join("") + statusHtml(store);
 }
 
 // Shelves come from the products table, limited to what this kind of store
@@ -697,11 +495,10 @@ function departmentsFor(store) {
   const confirmed = list.filter((p) => stockOf(store, p)?.in_stock);
   if (confirmed.length) shelves.set(t("Confirmed in stock"), confirmed);
   if (special.length) shelves.set(t("{c} favorites", { c: storeTags(store).join(", ") }), special);
-  const order = Object.keys(DEPT_EMOJI);
-  for (const p of list.filter((p) => !special.includes(p)).sort((a, b) => order.indexOf(a.department) - order.indexOf(b.department))) {
-    shelves.set(p.department, [...(shelves.get(p.department) || []), p]);
-  }
-  return [...shelves].map(([name, items]) => ({ name, emoji: items === special ? "⭐" : items === confirmed ? "✅" : DEPT_EMOJI[name], items: items.map((p) => p.name) }));
+  const leads = shelves.size;
+  const rest = list.filter((p) => !special.includes(p)).sort((a, b) => DEPT_ORDER.indexOf(a.department) - DEPT_ORDER.indexOf(b.department));
+  for (const p of rest) shelves.set(p.department, [...(shelves.get(p.department) || []), p]);
+  return [...shelves].map(([name, items], n) => ({ name, lead: n < leads, items: items.map((p) => p.name) }));
 }
 
 // Renders the illustrative department rail + item rows for a store's
@@ -709,22 +506,12 @@ function departmentsFor(store) {
 // store's actual stock.
 function renderStoreCatalog(store) {
   const depts = departmentsFor(store);
-  const fallbackEmoji = CATEGORY_ICONS[store.category] || "🏷️";
-
   el("deptRail").innerHTML = depts.map((d, i) => `
-    <button class="dept-chip ${i === 0 ? "active" : ""}" data-target="dept-${i}">
-      ${d.emoji || fallbackEmoji} ${escapeHtml(t(d.name))}
-    </button>
-  `).join("");
-
-  el("deptRails").innerHTML = depts.map((d, i) => `
-    <div class="dept-block" id="dept-${i}">
-      <div class="dept-title">${d.emoji || fallbackEmoji} ${escapeHtml(t(d.name))}</div>
-      <div class="item-row">
-        ${d.items.map((name) => itemCardHtml(name, d.emoji || fallbackEmoji, store.category)).join("")}
-      </div>
-    </div>
-  `).join("");
+    <button class="dept-chip ${i === 0 ? "active" : ""}" data-target="dept-${i}">${escapeHtml(t(d.name))}</button>`).join("");
+  el("deptRails").innerHTML = depts.map((d, i) => groupHtml({
+    title: escapeHtml(t(d.name)), id: `dept-${i}`,
+    cards: d.items.map((name) => productCardHtml(state.products.find((p) => p.name === name && p.category === store.category), { store })),
+  })).join("");
 
   el("deptRail").querySelectorAll(".dept-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -734,24 +521,7 @@ function renderStoreCatalog(store) {
     });
   });
 
-  el("deptRails").querySelectorAll(".item-card").forEach((card) => {
-    card.addEventListener("click", () => openType(card.dataset.name));
-    card.querySelector(".item-ask-btn").addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleList(card.dataset.name, card.dataset.category, card.dataset.name);
-    });
-  });
   syncListButtons();
-}
-
-function itemCardHtml(name, emoji, category) {
-  return `
-    <div class="item-card" data-name="${escapeHtml(name)}" data-category="${escapeHtml(category)}">
-      ${imgWrapHtml(name, emoji, category)}
-      <div class="item-name">${escapeHtml(typeName(name))}</div>
-      <button class="item-ask-btn" type="button" tabindex="-1">+</button>
-    </div>
-  `;
 }
 
 el("backFromDetail").addEventListener("click", goBack);
@@ -821,7 +591,7 @@ function toggleList(name, category, type) {
   renderCartWidget();
   toast(t("Added {x} to your list", { x: typeName(name) }));
   track("add", { type: type || name, item: name });
-  el("cartToggle").animate([{ transform: "scale(1)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
+  for (const n of document.querySelectorAll(".list-count")) n.animate([{ transform: "scale(1)" }, { transform: "scale(1.5)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
 }
 
 function removeFromCart(name) {
@@ -835,10 +605,12 @@ function syncListButtons() {
   document.querySelectorAll("[data-add], [data-add-type]").forEach((b) => {
     const on = onList(b.dataset.addType || state.items.find((i) => i.id === b.dataset.add)?.name);
     b.setAttribute("aria-pressed", on);
-    b.textContent = t(on ? "✓ On my list" : "Add to my list");
+    const dot = b.classList.contains("add-dot");
+    b.textContent = dot ? (on ? "✓" : "+") : t(on ? "✓ On my list" : "Add to my list");
+    if (dot) b.setAttribute("aria-label", t(on ? "Remove {x} from my list" : "Add {x} to my list", { x: state.items.find((i) => i.id === b.dataset.add)?.name }));
   });
   document.querySelectorAll(".item-ask-btn").forEach((b) => {
-    const name = b.parentElement.dataset.name;
+    const name = b.closest(".product-card").dataset.name;
     const on = onList(name);
     b.setAttribute("aria-pressed", on);
     b.setAttribute("aria-label", t(on ? "Remove {x} from my list" : "Add {x} to my list", { x: typeName(name) }));
@@ -849,9 +621,9 @@ function syncListButtons() {
 function renderCartWidget() {
   remember("closebuy_list", state.cart);
   syncListButtons();
-  el("cartWidget").hidden = state.cart.length === 0;
-  el("cartBadge").textContent = state.cart.length;
   el("cartPlan").textContent = planSummary();
+  el("findStoresBtn").disabled = !state.cart.length;
+  if (state.stores.length) renderNav();
 
   el("cartItems").innerHTML = state.cart.length
     ? state.cart.map((i) => `
@@ -870,15 +642,13 @@ function renderCartWidget() {
   });
 }
 
-el("cartToggle").addEventListener("click", () => {
-  el("cartPanel").hidden = !el("cartPanel").hidden;
-});
 el("cartClose").addEventListener("click", () => { el("cartPanel").hidden = true; });
 
-el("findStoresBtn").addEventListener("click", () => {
+function openList() {
   el("cartPanel").hidden = true;
-  openPage(() => { renderListResults(); showView("listView"); window.scrollTo({ top: 0 }); });
-});
+  openPage(() => { showView("listView"); renderListResults(); window.scrollTo({ top: 0 }); });
+}
+el("findStoresBtn").addEventListener("click", openList);
 el("backFromList").addEventListener("click", goBack);
 
 for (const id of ["originSelect", "townSelect"]) el(id).addEventListener("change", (e) => setOrigin(e.target.value));
@@ -890,33 +660,33 @@ function showView(id) {
   ["browseView", "searchView", "detailView", "listView"].forEach((v) => {
     el(v).hidden = v !== id;
   });
+  if (state.stores.length) renderNav();
 }
-function showBrowseView() {
+function showHome() {
   pages.length = 0;
   typingSearch = false;
-  showView("browseView");
   el("searchInput").value = "";
+  renderBrowse();
 }
 
 el("logoBtn").addEventListener("click", () => selectCategory("all"));
-
-el("heroStores").addEventListener("click", () => el("storesHeading").scrollIntoView({ behavior: "smooth" }));
-el("storeMore").addEventListener("click", () => { showAllStores = true; renderStoreGrid(currentCategoryStores()); });
+el("browseBack").addEventListener("click", goBack);
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => goTo(b.dataset.go)));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") el("cartPanel").hidden = el("chatPanel").hidden = true; });
 el("gateShow").addEventListener("change", (e) => { el("gateInput").type = e.target.checked ? "text" : "password"; });
-if (window.innerWidth < 700) el("searchInput").dataset.en = "Search products";
+if (window.innerWidth < 700) el("searchInput").dataset.en = "What are you looking for?";
 
 function applyLang() {
   translatePage();
   syncCountToggle();
   el("langBtn").textContent = lang === "es" ? "English" : "Español";
+  el("langBtn").dataset.short = lang === "es" ? "EN" : "ES";
   syncTownSelects();
   renderCartWidget();
   if (!state.stores.length) return;
   renderPhotoCredits();
-  renderCategoryRail();
-  renderProductRails();
-  renderStoreGrid(currentCategoryStores());
-  pages[pages.length - 1]?.render();
+  if (pages.length) pages[pages.length - 1].render();
+  else renderBrowse();
 }
 el("langBtn").addEventListener("click", () => {
   lang = lang === "es" ? "en" : "es";
